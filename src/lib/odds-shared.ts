@@ -88,7 +88,10 @@ export const BOOK_LABELS: Record<string, string> = {
   draftkings: "DraftKings",
   fanduel: "FanDuel",
   betmgm: "BetMGM",
-  caesars: "Caesars",
+  // The Odds API's key for Caesars Sportsbook is "williamhill_us"
+  // (fixed 2026-11-30 — "caesars" matches nothing, so the board ran
+  // on 3 books). The label stays "Caesars" everywhere members see it.
+  williamhill_us: "Caesars",
 };
 
 export const SPORT_LABELS: Record<string, string> = {

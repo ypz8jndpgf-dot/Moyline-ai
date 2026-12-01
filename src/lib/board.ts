@@ -54,7 +54,7 @@ export interface MoverVM {
   magnitude: number;
 }
 
-const BOOK_ORDER = ["draftkings", "fanduel", "betmgm", "caesars"];
+const BOOK_ORDER = ["draftkings", "fanduel", "betmgm", "williamhill_us"];
 
 function cellDisplay(point: number | undefined, price: number): string {
   const p = point !== undefined ? `${point > 0 ? "+" : ""}${point} ` : "";

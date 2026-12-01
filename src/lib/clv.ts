@@ -54,7 +54,7 @@ import { BOOK_LABELS, type OddsEvent } from "@/lib/odds-shared";
 
 const KEY_PREFIX = "moyline:clv:";
 const TTL_SECONDS = 60 * 60 * 24 * 10; // ~10 days
-const BOOK_ORDER = ["draftkings", "fanduel", "betmgm", "caesars"];
+const BOOK_ORDER = ["draftkings", "fanduel", "betmgm", "williamhill_us"];
 
 function cleanEnv(v: string | undefined): string {
   let s = (v || "").trim();

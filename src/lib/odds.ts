@@ -78,7 +78,7 @@ function inSeason(sport: string, month = currentETMonth()): boolean {
   return !months || months.includes(month);
 }
 
-const BOOKS = ["draftkings", "fanduel", "betmgm", "caesars"];
+const BOOKS = ["draftkings", "fanduel", "betmgm", "williamhill_us"];
 
 // Conservative mode: at 75% of quota used, slash burn rate to the majors
 // at 2 books / 2 markets. Hard stop at 99% — serve cache, zero API calls.

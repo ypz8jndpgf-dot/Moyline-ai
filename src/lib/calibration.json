@@ -2,35 +2,25 @@
  "source": "results-tracker.md via parse_track_picks.py (canonical verified parse)",
  "method": "Predicted win% = implied probability of the brief's fair price (published american odds shifted by the stated edge in cents), the src/lib/winprob.ts convention. Realized win% excludes pushes.",
  "windowStart": "2026-10-16",
- "windowEnd": "2026-11-07",
- "n": 106,
+ "windowEnd": "2026-11-25",
+ "n": 143,
  "pushes": 0,
- "meanPredicted": 57.4,
- "realized": 48.1,
- "meanFitted": 48.0,
+ "meanPredicted": 58.1,
+ "realized": 46.9,
+ "meanFitted": 47.0,
  "fit": {
-  "method": "Isotonic regression (pool-adjacent-violators, weighted, monotonic non-decreasing) on the individual decided picks: raw predicted % -> fitted %. Step function: the fitted % of the first breakpoint whose upTo >= the raw %. Fitted values clamped to [5, 95]; blocks with support n<5 are pooled into their nearer-mean neighbor so no step rests on a handful of picks. Applied at display time only (src/lib/winprob.ts); raw model numbers stay in the feed.",
-  "n": 106,
+  "method": "Adopted guarded 2-step fit (optimizer pass Mon 2026-11-30, epoch E10; derivation in optimizer-prep-nov28.md): raw predicted <= 61.8% -> fitted 43.7% (the realized win% of that side of the break); raw > 61.8% -> fitted 62.5%. Step function: the fitted % of the first breakpoint whose upTo >= the raw %. Pinned \u2014 reruns refresh the support counts, bands, n and window from the current tracker, but the break and fitted values change only when a future optimizer pass adopts a new refit. Replaces the Nov 8 isotonic fit (top step 75%), which the record refuted. Applied at display time only (src/lib/winprob.ts); raw model numbers stay in the feed.",
+  "n": 143,
   "breakpoints": [
    {
-    "upTo": 52.6,
-    "fitted": 36.4,
-    "n": 11
-   },
-   {
-    "upTo": 61.5,
-    "fitted": 46.8,
-    "n": 77
-   },
-   {
-    "upTo": 66.7,
-    "fitted": 50.0,
-    "n": 10
+    "upTo": 61.8,
+    "fitted": 43.7,
+    "n": 118
    },
    {
     "upTo": 100.0,
-    "fitted": 75.0,
-    "n": 8
+    "fitted": 62.5,
+    "n": 25
    }
   ]
  },
@@ -42,52 +32,52 @@
    "losses": 4,
    "pushes": 0,
    "meanPredicted": 35.0,
-   "meanFitted": 36.4,
+   "meanFitted": 43.7,
    "realized": 42.9,
    "thin": true
   },
   {
    "label": "50\u201354",
-   "n": 11,
-   "wins": 7,
-   "losses": 4,
+   "n": 14,
+   "wins": 8,
+   "losses": 6,
    "pushes": 0,
-   "meanPredicted": 53.2,
-   "meanFitted": 44.9,
-   "realized": 63.6,
+   "meanPredicted": 52.9,
+   "meanFitted": 43.7,
+   "realized": 57.1,
    "thin": true
   },
   {
    "label": "55\u201359",
-   "n": 59,
-   "wins": 26,
-   "losses": 33,
+   "n": 75,
+   "wins": 32,
+   "losses": 43,
    "pushes": 0,
-   "meanPredicted": 57.4,
-   "meanFitted": 46.8,
-   "realized": 44.1,
+   "meanPredicted": 57.5,
+   "meanFitted": 43.7,
+   "realized": 42.7,
    "thin": false
   },
   {
    "label": "60\u201364",
-   "n": 18,
-   "wins": 8,
-   "losses": 10,
+   "n": 31,
+   "wins": 15,
+   "losses": 16,
    "pushes": 0,
-   "meanPredicted": 61.7,
-   "meanFitted": 48.8,
-   "realized": 44.4,
-   "thin": true
+   "meanPredicted": 61.3,
+   "meanFitted": 49.2,
+   "realized": 48.4,
+   "thin": false
   },
   {
    "label": "65+",
-   "n": 11,
-   "wins": 7,
-   "losses": 4,
+   "n": 16,
+   "wins": 9,
+   "losses": 7,
    "pushes": 0,
-   "meanPredicted": 69.3,
-   "meanFitted": 63.6,
-   "realized": 63.6,
+   "meanPredicted": 69.6,
+   "meanFitted": 62.5,
+   "realized": 56.2,
    "thin": true
   }
  ]

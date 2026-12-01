@@ -12,20 +12,21 @@ way the site displays it (src/lib/winprob.ts convention):
 then bucket realized win rate (wins / decisions, pushes excluded) by
 predicted band: <50, 50-54, 55-59, 60-64, 65+.
 
-It also fits the DISPLAY recalibration mapping: an isotonic regression
-(pool-adjacent-violators, weighted, monotonic non-decreasing) over the
-INDIVIDUAL decided picks (raw predicted % -> win/loss), emitted as a
-step function `fit.breakpoints` ([{upTo, fitted, n}, ...] covering
-0-100, fitted clamped to [5, 95]). One small-sample guard on top of
-textbook PAVA: any block with support n < MIN_BLOCK_N is pooled into
-its nearer-mean neighbor (merging adjacent blocks of a monotone step
-keeps it monotone). Without it, the 2026-11-07 fit put a 3-pick
-all-wins tail block at fitted 100 (clamped 95) — a raw 70% pick would
-have displayed 95% on three picks' evidence. src/lib/winprob.ts
-applies this fit to model probabilities at render time only — the raw
-model numbers stay in the feed and drive gates/sorting/grading
-untouched. Per-band `meanFitted` is the mean of the fitted step over
-the band's picks (what members actually see for picks in that band).
+It also carries the DISPLAY recalibration mapping: the ADOPTED guarded
+2-step fit (optimizer pass Mon 2026-11-30, epoch E10 — see
+~/workspace/goals/sports-betting-daily-briefs/hidden_files/optimizer-prep-nov28.md):
+raw predicted <= 61.8% -> fitted 43.7%; raw > 61.8% -> fitted 62.5%.
+The constants are PINNED by that decision, not re-derived on rerun:
+rerunning this script refreshes the bands, n and window from the
+current tracker, but the 2-step mapping stays until a future optimizer
+pass adopts a new refit and changes the constants deliberately. (The
+Nov 8 isotonic fit it replaces put the top step at 75% on n=8 — the
+record refutes it: the highest-claimed bets realized 54.5%, n=11.)
+src/lib/winprob.ts applies this fit to model probabilities at render
+time only — the raw model numbers stay in the feed and drive
+gates/sorting/grading untouched. Per-band `meanFitted` is the mean of
+the fitted step over the band's picks (what members actually see for
+picks in that band).
 
 Pick selection is NOT re-implemented here: this script imports the
 canonical verified parser (parse_track_picks.py — the same parse the
@@ -69,69 +70,30 @@ def implied_pct(american: int) -> float:
     return 100 / (american + 100) * 100
 
 
-FIT_LO, FIT_HI = 5.0, 95.0
-MIN_BLOCK_N = 5
+# Adopted guarded 2-step refit (optimizer pass Mon 2026-11-30, epoch
+# E10; derivation in optimizer-prep-nov28.md). Raw predicted % at or
+# below the break -> LOW_FIT; above it -> HIGH_FIT. Fitted values are
+# the realized win% of each side of the break on the full graded
+# record (n=143 usable at adoption: 119 below / 24 above). PINNED:
+# change these only when a future optimizer pass adopts a new refit.
+FIT_BREAK = 61.8
+LOW_FIT = 43.7
+HIGH_FIT = 62.5
 
 
-def _merge_pair(a, b):
-    return {"w": a["w"] + b["w"], "y": a["y"] + b["y"], "xmax": b["xmax"]}
+def guarded_breakpoints(decided):
+    """The adopted 2-step display fit as [{upTo, fitted, n}, ...].
 
-
-def isotonic_breakpoints(points):
-    """Weighted isotonic regression (PAVA) on (x, y) points, y in {0, 1}.
-
-    Returns a step function as [{upTo, fitted, n}, ...]: for a raw x,
-    the fitted % is the `fitted` of the first breakpoint whose
-    `upTo` >= x. Blocks span the observed x-range; the final breakpoint
-    is extended to upTo=100 so the step covers 0-100 (x below the first
-    block takes the first block's value). Fitted values are monotonic
-    non-decreasing and clamped to [FIT_LO, FIT_HI].
-
-    Small-sample guard: after PAVA converges, any block with support
-    n < MIN_BLOCK_N is pooled into its nearer-mean neighbor (edge
-    blocks take their only neighbor), repeating until every block has
-    support or one block remains. Merging adjacent blocks of a monotone
-    step preserves monotonicity.
+    `decided` is a list of {predicted, result} for decided picks.
+    The break and fitted values are pinned constants above; only the
+    support counts refresh from the current record.
     """
-    pts = sorted(points)  # by x, then y
-    # Stack of blocks: {w: count, y: wins, xmax: largest x in block}.
-    blocks = []
-    for x, y in pts:
-        blocks.append({"w": 1.0, "y": float(y), "xmax": x})
-        while len(blocks) >= 2 and (
-            blocks[-2]["y"] / blocks[-2]["w"] > blocks[-1]["y"] / blocks[-1]["w"]
-        ):
-            top = blocks.pop()
-            prev = blocks.pop()
-            blocks.append(_merge_pair(prev, top))
-    # Minimum-support pooling.
-    while len(blocks) > 1:
-        small = next((i for i, b in enumerate(blocks) if b["w"] < MIN_BLOCK_N), None)
-        if small is None:
-            break
-        mean = blocks[small]["y"] / blocks[small]["w"]
-        if small == 0:
-            j = 1
-        elif small == len(blocks) - 1:
-            j = small - 1
-        else:
-            left = abs(blocks[small - 1]["y"] / blocks[small - 1]["w"] - mean)
-            right = abs(blocks[small + 1]["y"] / blocks[small + 1]["w"] - mean)
-            j = small - 1 if left <= right else small + 1
-        lo, hi = min(small, j), max(small, j)
-        blocks[lo : hi + 1] = [_merge_pair(blocks[lo], blocks[hi])]
-    steps = []
-    for b in blocks:
-        fitted = round(min(FIT_HI, max(FIT_LO, b["y"] / b["w"] * 100)), 1)
-        up_to = round(b["xmax"], 1)
-        if steps and steps[-1]["fitted"] == fitted:
-            steps[-1]["upTo"] = up_to  # same fitted value: widen the step
-            steps[-1]["n"] += int(b["w"])
-        else:
-            steps.append({"upTo": up_to, "fitted": fitted, "n": int(b["w"])})
-    if steps:
-        steps[-1]["upTo"] = 100.0
-    return steps
+    n_low = sum(1 for u in decided if u["predicted"] <= FIT_BREAK)
+    n_high = len(decided) - n_low
+    return [
+        {"upTo": FIT_BREAK, "fitted": LOW_FIT, "n": n_low},
+        {"upTo": 100.0, "fitted": HIGH_FIT, "n": n_high},
+    ]
 
 
 def apply_fit(steps, raw_pct):
@@ -183,10 +145,9 @@ def main() -> int:
     decided_all = [u for u in usable if u["result"] in ("Win", "Loss")]
     wins_all = sum(1 for u in decided_all if u["result"] == "Win")
 
-    # Isotonic recalibration fit on the individual decided picks.
-    steps = isotonic_breakpoints(
-        [(u["predicted"], 1 if u["result"] == "Win" else 0) for u in decided_all]
-    )
+    # Adopted guarded 2-step display fit (pinned constants; only the
+    # support counts refresh from the current record).
+    steps = guarded_breakpoints(decided_all)
     for u in decided_all:
         u["fitted"] = apply_fit(steps, u["predicted"])
     mean_fitted = (
@@ -242,14 +203,18 @@ def main() -> int:
         "meanFitted": mean_fitted,
         "fit": {
             "method": (
-                "Isotonic regression (pool-adjacent-violators, weighted, "
-                "monotonic non-decreasing) on the individual decided picks: "
-                "raw predicted % -> fitted %. Step function: the fitted % of "
-                "the first breakpoint whose upTo >= the raw %. Fitted values "
-                "clamped to [5, 95]; blocks with support n<5 are pooled into "
-                "their nearer-mean neighbor so no step rests on a handful of "
-                "picks. Applied at display time only (src/lib/winprob.ts); "
-                "raw model numbers stay in the feed."
+                "Adopted guarded 2-step fit (optimizer pass Mon 2026-11-30, "
+                "epoch E10; derivation in optimizer-prep-nov28.md): raw "
+                "predicted <= 61.8% -> fitted 43.7% (the realized win% of "
+                "that side of the break); raw > 61.8% -> fitted 62.5%. "
+                "Step function: the fitted % of the first breakpoint whose "
+                "upTo >= the raw %. Pinned — reruns refresh the support "
+                "counts, bands, n and window from the current tracker, but "
+                "the break and fitted values change only when a future "
+                "optimizer pass adopts a new refit. Replaces the Nov 8 "
+                "isotonic fit (top step 75%), which the record refuted. "
+                "Applied at display time only (src/lib/winprob.ts); raw "
+                "model numbers stay in the feed."
             ),
             "n": len(decided_all),
             "breakpoints": steps,

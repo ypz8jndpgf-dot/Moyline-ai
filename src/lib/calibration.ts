@@ -9,8 +9,15 @@ import data from "./calibration.json";
  * the optimizer uses); rerun the script and commit the JSON to refresh.
  * Bands with n<30 are `thin` and render daggered, never headlined.
  *
- * `fit` is the isotonic recalibration step function the script fits on
- * the same picks; src/lib/winprob.ts applies it to MODEL probabilities
+ * `fit` is the ADOPTED guarded 2-step recalibration (optimizer pass
+ * Mon 2026-11-30, epoch E10; derivation in optimizer-prep-nov28.md):
+ * raw <= 61.8% -> fitted 43.7% (displays 44%); raw > 61.8% ->
+ * fitted 62.5% (displays 63%). Pinned by that decision — rerunning
+ * scripts/build-calibration.py refreshes the support counts, bands,
+ * n and window, but the break and fitted values change only when a
+ * future optimizer pass adopts a new refit. Replaces the Nov 8
+ * isotonic fit (top step 75%), which the record refuted.
+ * src/lib/winprob.ts applies it to MODEL probabilities
  * at display time only (the feed's raw win_prob and every gate, sort
  * and grading input stay raw — see winprob.ts).
  */

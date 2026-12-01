@@ -13,14 +13,17 @@
  * `win_prob` it wins. With no edge, the win% is the price's own implied
  * probability — an "implied" number, labeled as such (board legs).
  *
- * CALIBRATION FIT (2026-11-08, owner decision): MODEL probabilities —
- * feed `win_prob` or fair-price-derived — are passed through the
- * isotonic recalibration fit in src/lib/calibration.json (fitted by
- * scripts/build-calibration.py on the graded record) before display,
- * so the % a member sees is what picks at that level have actually
- * done. Market-implied probabilities (no model edge behind them —
- * board legs) are NOT fitted. Edge display is a price fact and is
- * never fitted.
+ * CALIBRATION FIT (adopted 2026-11-30, epoch E10 — owner-directed
+ * Nov 28; replaces the Nov 8 isotonic fit, whose 75% top step the
+ * record refuted): MODEL probabilities — feed `win_prob` or
+ * fair-price-derived — are passed through the guarded 2-step fit in
+ * src/lib/calibration.json (raw <= 61.8% -> 43.7%, displays 44%;
+ * raw > 61.8% -> 62.5%, displays 63%; fitted by
+ * scripts/build-calibration.py on the graded record, constants pinned
+ * by the optimizer pass) before display, so the % a member sees is
+ * what picks at that level have actually done. Market-implied
+ * probabilities (no model edge behind them — board legs) are NOT
+ * fitted. Edge display is a price fact and is never fitted.
  *
  * ⚠️ DISPLAY ONLY. The fit lives here, at render, on purpose: the
  * feed's `win_prob` stays RAW, and gates, sorting, grading and every

@@ -563,7 +563,8 @@ function fmtCalDate(iso: string | null): string {
  * against what actually happened. Data: src/lib/calibration.json,
  * generated from results-tracker.md by scripts/build-calibration.py.
  * Thin bands (n<30) are daggered and never headlined. The "We show"
- * column is the isotonic fit (calibration.json `fit`) that
+ * column is the guarded 2-step fit (calibration.json `fit`, adopted
+ * 2026-11-30, epoch E10) that
  * src/lib/winprob.ts applies to model probabilities at display time.
  */
 function CalibrationSection({ cal }: { cal: CalibrationData }) {
@@ -628,7 +629,7 @@ function CalibrationSection({ cal }: { cal: CalibrationData }) {
         <p className="text-[11px] text-muted leading-relaxed mt-3">
           <span className="text-paper font-bold">What we show you:</span> the win%
           stamped on today&apos;s picks is the <span className="text-paper">We show</span>{" "}
-          column, not the raw model number — an isotonic fit maps each raw claim
+          column, not the raw model number — a guarded 2-step fit maps each raw claim
           to the fitted value from this table (fitted on n={cal.fit?.n ?? cal.n}{" "}
           graded picks, refit as the record grows). The raw model numbers still
           drive our gates and grading; only the display is calibrated.
