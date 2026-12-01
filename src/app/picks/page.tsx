@@ -1330,6 +1330,30 @@ export default async function PicksPage({
             </div>
           </div>
 
+          {feed.bestLean && (
+            <div className="card p-5 mt-4">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs font-bold uppercase tracking-widest text-gold">
+                  📌 Best Lean of the Day
+                </span>
+                <span className="text-xs text-muted">Lean only · not a pick</span>
+              </div>
+              <p className="text-lg font-bold text-goldsoft mb-2">
+                {feed.bestLean.play}{" "}
+                <span className="text-gold">{feed.bestLean.price}</span>
+              </p>
+              <p className="text-sm text-paper mb-2">{feed.bestLean.game}</p>
+              {feed.bestLean.reasoning && (
+                <p className="text-sm text-muted">{feed.bestLean.reasoning}</p>
+              )}
+              <p className="mt-2 text-[11px] text-muted">
+                Our strongest lean today — it didn&apos;t clear the bar for
+                the card, so it&apos;s not a pick and it&apos;s not in the
+                record.
+              </p>
+            </div>
+          )}
+
           {feed.lookaheads?.teaser && (
             <div className="card p-5 mt-4 border-gold/30">
               <div className="flex items-center justify-between mb-2">

@@ -95,6 +95,9 @@ type PicksFeed = {
   passes?: Pass[];
   /** Longshot of the Day: one +300-or-longer play, public Longshot Ledger. */
   longshot?: { game: string; play: string; price: string; reasoning?: string } | null;
+  /** Best Lean of the Day (2026-12-01): labeled sub-bar lean — display-only,
+   *  never a grid pick, never paper-traded, never in the record. */
+  bestLean?: { game: string; play: string; price: string; reasoning?: string } | null;
   teaser: Ticket | null;
   parlay: Ticket | null;
   /** Weekend lookaheads (Thu/Fri in-season briefs). Keyed by type so NFL and NCAAB coexist. */
@@ -142,6 +145,7 @@ function isValidFeed(b: unknown): b is PicksFeed {
     (f.teaser === null || typeof f.teaser === "object") &&
     (f.parlay === null || typeof f.parlay === "object") &&
     (f.lookahead === undefined || f.lookahead === null || typeof f.lookahead === "object") &&
+    (f.bestLean === undefined || f.bestLean === null || typeof f.bestLean === "object") &&
     (f.top3 === undefined || f.top3 === null || Array.isArray(f.top3)) &&
     (f.passes === undefined || f.passes === null || Array.isArray(f.passes)) &&
     validPickStatuses(f.picks) &&
@@ -313,6 +317,10 @@ export async function POST(req: Request) {
       parlay: body.parlay || existing?.parlay || null,
       // Same rule for the longshot: first edition sets it, later nulls keep it.
       longshot: body.longshot || existing?.longshot || null,
+      // Same rule for the Best Lean (2026-12-01): a non-null push sets it,
+      // a null/absent one never erases an earlier edition's lean.
+      // Display-only — deliberately NOT paper-traded below (unlike longshot).
+      bestLean: body.bestLean || existing?.bestLean || null,
       // Top 3 Football Plays (#59): a later edition's non-empty list
       // replaces the earlier one wholesale; missing/null/empty never erases.
       top3:

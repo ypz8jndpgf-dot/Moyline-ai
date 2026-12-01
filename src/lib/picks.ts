@@ -104,6 +104,16 @@ export type PicksFeed = {
     price: string;
     reasoning?: string;
   } | null;
+  /** Best Lean of the Day (2026-12-01, optimization #99): the day's
+   *  strongest sub-bar play, labeled on /picks as a lean that did NOT
+   *  clear the publication gates. Display-only: never a grid pick,
+   *  never in the record, never paper-traded, never in the bet queue. */
+  bestLean?: {
+    game: string;
+    play: string;
+    price: string;
+    reasoning?: string;
+  } | null;
   teaser: {
     legs: string[];
     points: number;
