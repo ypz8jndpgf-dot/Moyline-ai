@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { sendEmail, getMemberEmails, OWNER_ONLY_SENDS } from "@/lib/email";
+import { sendEmail, getMemberEmails, getFounderEmails, OWNER_ONLY_SENDS } from "@/lib/email";
 import { unsubUrl } from "@/lib/unsub";
 import { briefSignInUrl } from "@/lib/brief-signin";
 import { replaceTailLinks } from "@/lib/tail-link";
@@ -19,7 +19,7 @@ export async function POST(req: Request) {
   if (!secret || auth !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  let body: { subject?: string; html?: string } = {};
+  let body: { subject?: string; html?: string; audience?: string; dryRun?: boolean } = {};
   try {
     body = await req.json();
   } catch {
@@ -31,7 +31,25 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "subject, html required" }, { status: 400 });
   }
 
-  const members = await getMemberEmails();
+  // Audience (2026-11-30): "founders" resolves the founders/beta list ONLY
+  // (getFounderEmails — no subscriber scan, no BRIEF_SEND_MODE involvement),
+  // so a founders-only note never requires flipping the global brief switch.
+  // Anything else keeps the default member resolution the briefs use.
+  const audience = body.audience === "founders" ? "founders" : "members";
+  const members =
+    audience === "founders" ? await getFounderEmails() : await getMemberEmails();
+
+  // Dry run: report the resolved audience size and send nothing. Lets a
+  // caller verify the recipient count before a real send.
+  if (body.dryRun) {
+    return NextResponse.json({
+      ok: true,
+      dryRun: true,
+      audience,
+      ownerOnly: OWNER_ONLY_SENDS,
+      total: members.length,
+    });
+  }
   let sent = 0;
   for (const to of members) {
     let perHtml = html.replace(/\{\{UNSUBSCRIBE_URL\}\}/g, unsubUrl(to));
@@ -54,6 +72,7 @@ export async function POST(req: Request) {
     ok: true,
     sent,
     total: members.length,
+    audience,
     // Owner-only mode (2026-11-08): recipients were hard-restricted to the
     // owner inside getMemberEmails; echoed so send logs prove the mode.
     ownerOnly: OWNER_ONLY_SENDS,

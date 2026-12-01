@@ -114,6 +114,52 @@ export async function getMemberEmails(): Promise<string[]> {
   return [...out];
 }
 
+/**
+ * Founders/beta audience ONLY (added 2026-11-30): the Redis beta set +
+ * BETA_EMAILS env + admin, minus unsubscribes/snoozes. Never scans
+ * moyline:sub:* (paid subscribers) and never consults BRIEF_SEND_MODE —
+ * a founders-only send must not require flipping the global brief switch
+ * (owner-only <-> members) that the daily briefs ride on.
+ */
+export async function getFounderEmails(): Promise<string[]> {
+  const out = new Set<string>();
+  const redis = redisClient();
+
+  if (redis) {
+    try {
+      const betaMembers = await redis.smembers("moyline:beta");
+      for (const m of betaMembers as string[]) {
+        const e = String(m).trim().toLowerCase();
+        if (e.includes("@")) out.add(e);
+      }
+    } catch {
+      /* redis beta set unavailable — env sources still apply */
+    }
+  }
+
+  const beta = (process.env.BETA_EMAILS || "")
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter((s) => s.includes("@"));
+  for (const e of beta) out.add(e);
+
+  const admin = (process.env.ADMIN_EMAIL || "").trim().toLowerCase();
+  if (admin.includes("@")) out.add(admin);
+
+  if (redis) {
+    try {
+      const { isUnsubscribed, isSnoozed } = await import("./unsub");
+      for (const e of [...out]) {
+        if ((await isUnsubscribed(e)) || (await isSnoozed(e))) out.delete(e);
+      }
+    } catch {
+      /* unsub lib unavailable — send anyway */
+    }
+  }
+
+  return [...out];
+}
+
 /** Send a plain email via the configured SMTP (Resend). No-op when unconfigured. */
 export async function sendEmail(to: string, subject: string, html: string): Promise<boolean> {
   const server = process.env.EMAIL_SERVER;
