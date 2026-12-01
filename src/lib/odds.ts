@@ -152,6 +152,14 @@ const QUOTA_KEY = "moyline:odds:quota";
 const ARCHIVE_PREFIX = "moyline:odds:archive:";
 const ARCHIVE_TTL_SECONDS = 200 * 24 * 60 * 60; // 200 days
 
+/** Redis key for one ET day's price archive (YYYY-MM-DD, America/New_York). */
+function archiveKeyFor(fetchedAt: number): string {
+  const day = new Date(fetchedAt).toLocaleDateString("en-CA", {
+    timeZone: "America/New_York",
+  });
+  return ARCHIVE_PREFIX + day;
+}
+
 /**
  * Quota state is shared through Redis (like the snapshot), not just
  * module memory: serverless instances are per-request, so an in-memory
@@ -235,19 +243,18 @@ async function writeOddsSnapshot(fetchedAt: number, events: OddsEvent[]): Promis
   }
 }
 
-async function archiveOddsSnapshot(fetchedAt: number, events: OddsEvent[]): Promise<void> {
+async function archiveOddsSnapshot(fetchedAt: number, events: OddsEvent[]): Promise<boolean> {
   try {
     const redis = getRedis();
-    if (!redis) return;
-    const day = new Date(fetchedAt).toLocaleDateString("en-CA", {
-      timeZone: "America/New_York",
-    });
+    if (!redis) return false;
     const payload = Buffer.from(
       gzipSync(JSON.stringify({ fetchedAt, events }))
     ).toString("base64");
-    await redis.set(ARCHIVE_PREFIX + day, payload, { ex: ARCHIVE_TTL_SECONDS });
+    await redis.set(archiveKeyFor(fetchedAt), payload, { ex: ARCHIVE_TTL_SECONDS });
+    return true;
   } catch {
     /* best-effort — the live snapshot is unaffected */
+    return false;
   }
 }
 
@@ -379,6 +386,11 @@ export interface RefreshResult {
   error?: string;
   conservativeMode?: boolean;
   scope?: "full" | "majors";
+  /** Events in the snapshot carrying a Pinnacle bookmaker (EU anchor). */
+  pinnacleEvents?: number;
+  /** True when this refresh wrote the per-day price archive to Redis. */
+  archived?: boolean;
+  archiveKey?: string;
 }
 
 async function fetchSport(
@@ -531,7 +543,16 @@ export async function refreshOdds(
     memCache = { fetchedAt: now, events: finalEvents };
     await writeJson(CACHE_FILE, finalEvents);
     await writeOddsSnapshot(now, finalEvents);
-    if (!conservative) await archiveOddsSnapshot(now, finalEvents);
+    // Observable proof the two new pipelines ran: how many events carry
+    // the Pinnacle anchor, and whether the per-day archive write landed.
+    const pinnacleEvents = finalEvents.filter((e) =>
+      (e.bookmakers || []).some((b) => b.key === PINNACLE_BOOK)
+    ).length;
+    let archived = false;
+    if (!conservative) archived = await archiveOddsSnapshot(now, finalEvents);
+    console.log(
+      `[refresh] pinnacleEvents=${pinnacleEvents} archived=${archived} archiveKey=${archiveKeyFor(now)}`
+    );
     await snapshotOpenings(finalEvents);
     return {
       events: finalEvents,
@@ -542,6 +563,9 @@ export async function refreshOdds(
       error: lastError,
       conservativeMode: conservative,
       scope,
+      pinnacleEvents,
+      archived,
+      archiveKey: archiveKeyFor(now),
     };
   }
 
