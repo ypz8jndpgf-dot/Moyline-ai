@@ -63,6 +63,9 @@ export function bestMoneylinePrice(event: OddsEvent, side: string): number | nul
   const normSide = side.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   let best: number | null = null;
   for (const book of event.bookmakers || []) {
+    // Pinnacle is the sharp anchor, not a book members can bet at in
+    // the US — never the "best price" a line alert fires on.
+    if (book.key === "pinnacle") continue;
     for (const mkt of book.markets || []) {
       if (mkt.key !== "h2h") continue;
       for (const out of mkt.outcomes || []) {

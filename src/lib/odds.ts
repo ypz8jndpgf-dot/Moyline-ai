@@ -13,6 +13,7 @@
 import type { OddsEvent } from "./odds-shared";
 import { promises as fs } from "fs";
 import path from "path";
+import { gzipSync, gunzipSync } from "node:zlib";
 import { Redis } from "@upstash/redis";
 
 const API_BASE = "https://api.the-odds-api.com/v4";
@@ -80,6 +81,13 @@ function inSeason(sport: string, month = currentETMonth()): boolean {
 
 const BOOKS = ["draftkings", "fanduel", "betmgm", "williamhill_us"];
 
+// Pinnacle (key "pinnacle") is the SHARP ANCHOR, not a book members bet
+// at: fetched from the EU region (Pinnacle offers no US odds), merged
+// into the snapshot so CLV / no-vig work can read it — but never shown
+// as a board column (board.ts BOOK_ORDER) and never counted as a best
+// price (alerts.ts skips it). Added 2026-11-30.
+const PINNACLE_BOOK = "pinnacle";
+
 // Conservative mode: at 75% of quota used, slash burn rate to the majors
 // at 2 books / 2 markets. Hard stop at 99% — serve cache, zero API calls.
 // Percentage-based so it adapts to any plan tier (20K, 100K, etc.)
@@ -135,6 +143,14 @@ let quotaRemaining: number | null = null;
 const ODDS_CACHE_KEY = "moyline:odds:cache";
 const OPENINGS_KEY = "moyline:odds:openings";
 const QUOTA_KEY = "moyline:odds:quota";
+
+// Per-day price archive (2026-11-30): one gzipped snapshot per ET day
+// in Redis, 200-day TTL — the backtest record for Candidate A / CLV
+// work. Written on every successful non-conservative refresh (the
+// latest refresh of the day wins); skipped in conservative mode so a
+// degraded 2-book snapshot never overwrites the day's full board.
+const ARCHIVE_PREFIX = "moyline:odds:archive:";
+const ARCHIVE_TTL_SECONDS = 200 * 24 * 60 * 60; // 200 days
 
 /**
  * Quota state is shared through Redis (like the snapshot), not just
@@ -216,6 +232,42 @@ async function writeOddsSnapshot(fetchedAt: number, events: OddsEvent[]): Promis
     await redis.set(ODDS_CACHE_KEY, JSON.stringify({ fetchedAt, events }));
   } catch {
     /* best-effort — mem/file caches still serve warm instances */
+  }
+}
+
+async function archiveOddsSnapshot(fetchedAt: number, events: OddsEvent[]): Promise<void> {
+  try {
+    const redis = getRedis();
+    if (!redis) return;
+    const day = new Date(fetchedAt).toLocaleDateString("en-CA", {
+      timeZone: "America/New_York",
+    });
+    const payload = Buffer.from(
+      gzipSync(JSON.stringify({ fetchedAt, events }))
+    ).toString("base64");
+    await redis.set(ARCHIVE_PREFIX + day, payload, { ex: ARCHIVE_TTL_SECONDS });
+  } catch {
+    /* best-effort — the live snapshot is unaffected */
+  }
+}
+
+/**
+ * Read one day's archived snapshot (ET date YYYY-MM-DD) for backtests.
+ * Null when the day was never archived or the payload is unreadable.
+ */
+export async function getArchivedOdds(date: string): Promise<OddsSnapshot | null> {
+  try {
+    const redis = getRedis();
+    if (!redis) return null;
+    const raw = await redis.get<string>(ARCHIVE_PREFIX + date);
+    if (!raw) return null;
+    const parsed = JSON.parse(
+      gunzipSync(Buffer.from(raw, "base64")).toString("utf8")
+    ) as OddsSnapshot;
+    if (!parsed || !Array.isArray(parsed.events)) return null;
+    return parsed;
+  } catch {
+    return null;
   }
 }
 
@@ -332,13 +384,13 @@ export interface RefreshResult {
 async function fetchSport(
   sport: string,
   apiKey: string,
-  opts?: { books?: string[]; markets?: string; daysFrom?: string }
+  opts?: { books?: string[]; markets?: string; daysFrom?: string; regions?: string }
 ): Promise<{ events: OddsEvent[]; remaining: number | null }> {
   const url =
     `${API_BASE}/sports/${sport}/odds/?` +
     new URLSearchParams({
       apiKey,
-      regions: "us",
+      regions: opts?.regions || "us",
       markets: opts?.markets || "h2h,spreads,totals",
       oddsFormat: "american",
       bookmakers: (opts?.books || BOOKS).join(","),
@@ -432,6 +484,36 @@ export async function refreshOdds(
     await new Promise((r) => setTimeout(r, 250));
   }
 
+  // Pinnacle anchor (EU region — Pinnacle offers no US odds): one extra
+  // call per fetched sport, merged into the snapshot by event id so the
+  // sharp price rides along for CLV / no-vig work. Skipped in
+  // conservative mode (quota protection) — the anchor is nice-to-have,
+  // never worth quota. A failed EU fetch never fails the refresh.
+  if (!conservative) {
+    for (const sport of sportsToFetch) {
+      try {
+        const { events: euEvents } = await fetchSport(sport, apiKey, {
+          books: [PINNACLE_BOOK],
+          regions: "eu",
+          daysFrom: "1",
+        });
+        const byId = new Map(allEvents.map((e) => [e.id, e]));
+        for (const eu of euEvents) {
+          const target = byId.get(eu.id);
+          if (!target) continue;
+          for (const bm of eu.bookmakers || []) {
+            if (!target.bookmakers.some((b) => b.key === bm.key)) {
+              target.bookmakers.push(bm);
+            }
+          }
+        }
+      } catch {
+        /* anchor is best-effort */
+      }
+      await new Promise((r) => setTimeout(r, 250));
+    }
+  }
+
   if (allEvents.length > 0) {
     let finalEvents = allEvents;
     if (scope === "majors" && !conservative) {
@@ -449,6 +531,7 @@ export async function refreshOdds(
     memCache = { fetchedAt: now, events: finalEvents };
     await writeJson(CACHE_FILE, finalEvents);
     await writeOddsSnapshot(now, finalEvents);
+    if (!conservative) await archiveOddsSnapshot(now, finalEvents);
     await snapshotOpenings(finalEvents);
     return {
       events: finalEvents,
