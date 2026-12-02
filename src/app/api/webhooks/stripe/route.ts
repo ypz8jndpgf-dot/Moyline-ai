@@ -40,10 +40,12 @@ async function notifyNewCustomer(args: {
       `<p>A personal note alongside your receipt: thank you. Your ${args.tierLabel} is live — ` +
       `today's full card, the track record, and every tool are open to you now:</p>` +
       `<p><a href="https://www.moylineai.com/picks">www.moylineai.com/picks</a></p>` +
-      `<p>Two small favors, only if you have a moment. First: we'd genuinely love your ` +
+      `<p>Three small favors, only if you have a moment. First: we'd genuinely love your ` +
       `feedback — what you think of the picks and the site, and what we could do better. ` +
       `Write to <a href="mailto:support@moylineai.com">support@moylineai.com</a>; a person ` +
-      `reads every word — and if you say something kind, may we quote you? Second: if you ` +
+      `reads every word — and if you say something kind, may we quote you? Second: follow ` +
+      `along on Instagram, <a href="https://www.instagram.com/moylineai/">@moylineai</a> — ` +
+      `the card, the results, and the receipts, every day. Third: if you ` +
       `know someone who'd like an edge of their own, we'd be grateful if you passed us along.</p>` +
       `<p>With gratitude,<br/>MoyLine AI<br/>moylineai.com</p></div>`
   );
