@@ -169,6 +169,12 @@ function fmtUnits(u: number): string {
   return `${u >= 0 ? "+" : "-"}${Math.abs(u).toFixed(1)}u`;
 }
 
+/** Segment tables carry cent precision so every column a member can sum
+ *  ties to the header total (#100). */
+function fmtUnits2(u: number): string {
+  return `${u >= 0 ? "+" : "-"}${Math.abs(u).toFixed(2)}u`;
+}
+
 function fmtRoi(roiPct: number | null): string {
   if (roiPct === null) return "—";
   return `${roiPct >= 0 ? "+" : "-"}${Math.abs(roiPct).toFixed(1)}%`;
@@ -480,6 +486,13 @@ function ResultsCalendar({
 
 function SegmentTable({ title, rows }: { title: string; rows: SegmentRow[] }) {
   if (rows.length === 0) return null;
+  const totW = rows.reduce((a, r) => a + r.stat.w, 0);
+  const totL = rows.reduce((a, r) => a + r.stat.l, 0);
+  const totP = rows.reduce((a, r) => a + r.stat.p, 0);
+  const totUnits = rows.reduce((a, r) => a + r.stat.units.units, 0);
+  const totPriced = rows.reduce((a, r) => a + r.stat.units.priced, 0);
+  const totPct = totW + totL > 0 ? (totW / (totW + totL)) * 100 : null;
+  const totRoi = totPriced > 0 ? (totUnits / totPriced) * 100 : null;
   return (
     <div className="card overflow-hidden">
       <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-gold p-3.5 pb-0">
@@ -515,12 +528,35 @@ function SegmentTable({ title, rows }: { title: string; rows: SegmentRow[] }) {
                   {r.stat.pct === null ? "—" : `${r.stat.pct.toFixed(1)}%`}
                 </td>
                 <td className={`p-3.5 font-bold whitespace-nowrap ${r.stat.units.units >= 0 ? "text-emerald-400" : "text-red-400"}`}>
-                  {fmtUnits(r.stat.units.units)}
+                  {fmtUnits2(r.stat.units.units)}
                 </td>
                 <td className="p-3.5 text-muted whitespace-nowrap">{fmtRoi(r.stat.units.roiPct)}</td>
               </tr>
             ))}
           </tbody>
+          <tfoot>
+            <tr className="border-t-2 border-line bg-white/[0.03]">
+              <td className="p-3.5 font-bold whitespace-nowrap uppercase tracking-wider text-xs">Total</td>
+              <td className="p-3.5 whitespace-nowrap font-bold">
+                <span className="text-emerald-400">{totW}</span>
+                <span className="text-muted">–</span>
+                <span className="text-red-400">{totL}</span>
+                {totP > 0 && (
+                  <>
+                    <span className="text-muted">–</span>
+                    <span className="text-zinc-400">{totP}</span>
+                  </>
+                )}
+              </td>
+              <td className="p-3.5 text-gold font-bold whitespace-nowrap">
+                {totPct === null ? "—" : `${totPct.toFixed(1)}%`}
+              </td>
+              <td className={`p-3.5 font-bold whitespace-nowrap ${totUnits >= 0 ? "text-emerald-400" : "text-red-400"}`}>
+                {fmtUnits2(totUnits)}
+              </td>
+              <td className="p-3.5 text-muted whitespace-nowrap">{fmtRoi(totRoi)}</td>
+            </tr>
+          </tfoot>
         </table>
       </div>
     </div>

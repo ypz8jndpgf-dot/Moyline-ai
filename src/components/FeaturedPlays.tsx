@@ -53,7 +53,7 @@ export default async function FeaturedPlays() {
   if (w + l > 0 && w / (w + l) < 0.5) return null;
 
   const pct = w + l > 0 ? ((w / (w + l)) * 100).toFixed(1) : null;
-  const recent = [...pendingStars, ...stars].slice(0, 5);
+  const recent = [...pendingStars, ...stars];
 
   if (stars.length === 0 && pendingStars.length === 0) return null;
 
