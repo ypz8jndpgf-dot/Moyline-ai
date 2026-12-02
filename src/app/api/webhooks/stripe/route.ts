@@ -1,9 +1,62 @@
 import { NextResponse } from "next/server";
 import { getStripe } from "@/lib/stripe";
-import { setSubscription } from "@/lib/store";
+import { claimWelcome, setSubscription } from "@/lib/store";
+import { OWNER_EMAIL, sendEmail } from "@/lib/email";
 import type Stripe from "stripe";
 
 export const dynamic = "force-dynamic";
+
+/** The owner's own addresses never trigger a thank-you or a sale alert. */
+function isOwnerEmail(email: string): boolean {
+  const e = email.trim().toLowerCase();
+  const admin = (process.env.ADMIN_EMAIL || "").trim().toLowerCase();
+  return e === OWNER_EMAIL.toLowerCase() || (!!admin && e === admin) || e.endsWith("@moylineai.com");
+}
+
+/**
+ * On a genuine (non-owner) purchase: a personal thank-you to the buyer
+ * and an alert to the owner — the house standard set at Noble Beast
+ * (Dec 2, 2026), so a real sale can never land silently here either.
+ * Send-once per checkout session via claimWelcome. Fail-soft by design:
+ * callers wrap it so a mail problem never fails the webhook. While
+ * checkout is dark this simply never fires; it activates on its own
+ * when real checkouts do.
+ */
+async function notifyNewCustomer(args: {
+  email: string;
+  tierLabel: string;
+  amountTotal: number | null;
+  sessionId: string;
+}): Promise<void> {
+  if (isOwnerEmail(args.email)) return;
+  if (!(await claimWelcome(args.sessionId))) return;
+  const amount =
+    typeof args.amountTotal === "number" ? `$${(args.amountTotal / 100).toFixed(2)}` : "—";
+  await sendEmail(
+    args.email,
+    "Welcome to MoyLine AI — your pass is live",
+    `<div style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;font-size:15px;line-height:1.55;color:#17202a">` +
+      `<p>Hi there,</p>` +
+      `<p>A personal note alongside your receipt: thank you. Your ${args.tierLabel} is live — ` +
+      `today's full card, the track record, and every tool are open to you now:</p>` +
+      `<p><a href="https://www.moylineai.com/picks">www.moylineai.com/picks</a></p>` +
+      `<p>Two small favors, only if you have a moment. First: we'd genuinely love your ` +
+      `feedback — what you think of the picks and the site, and what we could do better. ` +
+      `Write to <a href="mailto:support@moylineai.com">support@moylineai.com</a>; a person ` +
+      `reads every word — and if you say something kind, may we quote you? Second: if you ` +
+      `know someone who'd like an edge of their own, we'd be grateful if you passed us along.</p>` +
+      `<p>With gratitude,<br/>MoyLine AI<br/>moylineai.com</p></div>`
+  );
+  await sendEmail(
+    OWNER_EMAIL,
+    `🎉 Real sale — MoyLine AI (${amount})`,
+    `<div style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;font-size:15px;line-height:1.55;color:#17202a">` +
+      `<p>A genuine customer just paid.</p>` +
+      `<p>Customer: ${args.email}<br/>Product: ${args.tierLabel}<br/>Total: ${amount}<br/>` +
+      `Session: ${args.sessionId}</p>` +
+      `<p>A personal thank-you has been sent to the customer automatically.</p></div>`
+  );
+}
 
 /** Stripe webhook: keeps subscription status in sync. */
 export async function POST(req: Request) {
@@ -60,6 +113,20 @@ export async function POST(req: Request) {
               subscriptionId: (s.subscription as string) || undefined,
               updatedAt: new Date().toISOString(),
             });
+          }
+          if (s.id) {
+            const tierLabel =
+              s.mode === "payment"
+                ? tier === "weekly"
+                  ? "Week Pass"
+                  : "Day Pass"
+                : "Monthly membership";
+            await notifyNewCustomer({
+              email,
+              tierLabel,
+              amountTotal: typeof s.amount_total === "number" ? s.amount_total : null,
+              sessionId: s.id,
+            }).catch(() => {});
           }
         }
         break;

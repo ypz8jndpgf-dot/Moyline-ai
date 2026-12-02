@@ -253,6 +253,30 @@ export async function setSubscription(email: string, rec: SubRecord): Promise<vo
   await writeJson(SUBS_FILE, all);
 }
 
+const WELCOMED_FILE = "welcomed.json";
+
+/**
+ * Send-once claim for the new-customer welcome (buyer thank-you + owner
+ * sale alert): returns true exactly once per checkout session id, so a
+ * Stripe webhook retry can never double-send.
+ */
+export async function claimWelcome(sessionId: string): Promise<boolean> {
+  if (redisConfigured()) {
+    try {
+      const redis = await redisClient();
+      const res = await redis.set(`moyline:welcome:${sessionId}`, "1", { nx: true });
+      return res === "OK";
+    } catch {
+      // fall through to file
+    }
+  }
+  const all = await readJson<Record<string, boolean>>(WELCOMED_FILE, {});
+  if (all[sessionId]) return false;
+  all[sessionId] = true;
+  await writeJson(WELCOMED_FILE, all);
+  return true;
+}
+
 /** Owner bypass + beta allowlist (Redis first, env fallback) + active/trialing check + unexpired pass check. */
 export async function hasAccess(email: string | null | undefined, sub: SubRecord): Promise<boolean> {
   const admin = (process.env.ADMIN_EMAIL || "").toLowerCase();
