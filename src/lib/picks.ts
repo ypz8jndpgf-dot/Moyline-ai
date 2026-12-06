@@ -114,6 +114,18 @@ export type PicksFeed = {
     price: string;
     reasoning?: string;
   } | null;
+  /** The Leans (2026-12-06, epoch E11): up to 3 ranked sub-bar plays
+   *  published daily under their own label, #1 being the Best Lean
+   *  (bestLean above mirrors leans[0]). Graded in their own Leans
+   *  Ledger (/api/leans) — never grid picks, never in the combined
+   *  record, never paper-traded, never in the bet queue. A later
+   *  edition's non-empty list replaces the earlier one wholesale. */
+  leans?: {
+    game: string;
+    play: string;
+    price: string;
+    reasoning?: string;
+  }[] | null;
   teaser: {
     legs: string[];
     points: number;

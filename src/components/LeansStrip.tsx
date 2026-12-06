@@ -1,0 +1,79 @@
+import { getPicksFeed } from "@/lib/picks";
+import { getLeansEntries, leansTally } from "@/lib/leans";
+
+/**
+ * Leans strip (2026-12-06, epoch E11): today's top lean plus the
+ * tier's own running record. Leans are the day's strongest sub-bar
+ * plays, published under their own label and graded in their own
+ * Leans Ledger — deliberately separate from the main record, exactly
+ * like the Longshot Ledger. Renders nothing until the first lean is
+ * published or the first lean grades.
+ */
+export default async function LeansStrip() {
+  let top: { game: string; play: string; price: string } | null = null;
+  let count = 0;
+  try {
+    const feed = await getPicksFeed();
+    const leans =
+      feed?.leans && feed.leans.length > 0
+        ? feed.leans
+        : feed?.bestLean
+          ? [feed.bestLean]
+          : [];
+    count = leans.length;
+    if (leans[0]) {
+      top = {
+        game: leans[0].game,
+        play: leans[0].play,
+        price: leans[0].price,
+      };
+    }
+  } catch {
+    top = null;
+  }
+
+  const entries = await getLeansEntries().catch(() => []);
+  const tally = leansTally(entries);
+
+  if (!top && tally.played === 0) return null;
+
+  return (
+    <div className="mb-8 rounded-lg border border-gold/30 bg-black/40 px-4 py-4 sm:px-6">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.2em] text-gold">
+          📌 The Leans
+        </p>
+        {tally.played > 0 && (
+          <p className="text-xs text-muted">
+            {tally.wins}-{tally.losses}
+            {tally.pushes > 0 ? `-${tally.pushes}` : ""} all-time ·{" "}
+            {tally.units >= 0 ? "+" : ""}
+            {tally.units.toFixed(2)}u
+          </p>
+        )}
+      </div>
+      {top ? (
+        <p className="mt-2 text-sm sm:text-base">
+          <span className="text-muted">Today&apos;s Best Lean:</span>{" "}
+          <strong>{top.play}</strong>{" "}
+          <span className="text-gold font-bold">{top.price}</span>{" "}
+          <span className="text-muted">— {top.game}</span>
+          {count > 1 && (
+            <span className="text-muted">
+              {" "}
+              · +{count - 1} more lean{count > 2 ? "s" : ""} on the card
+            </span>
+          )}
+        </p>
+      ) : (
+        <p className="mt-2 text-sm text-muted">
+          No leans today — nothing even leaned hard enough to publish.
+        </p>
+      )}
+      <p className="mt-1 text-[11px] text-muted">
+        Sub-bar leans, published under their own label and graded in their
+        own record — never counted in the main record.
+      </p>
+    </div>
+  );
+}

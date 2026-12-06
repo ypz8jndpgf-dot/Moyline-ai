@@ -14,6 +14,7 @@ import TrackTicker from "@/components/TrackTicker";
 import { getTrendCards, getRecalBetsAnalyzed } from "@/lib/records";
 import PromoVideo from "@/components/PromoVideo";
 import LongshotStrip from "@/components/LongshotStrip";
+import LeansStrip from "@/components/LeansStrip";
 import { auth } from "@/lib/auth";
 import { getPrefs } from "@/lib/prefs";
 import { getPicksFeed } from "@/lib/picks";
@@ -132,6 +133,8 @@ export default async function Home() {
       <FeaturedPlays />
 
       <LongshotStrip />
+
+      <LeansStrip />
 
       <FeaturedRecord />
 

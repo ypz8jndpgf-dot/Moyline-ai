@@ -21,6 +21,7 @@ import LineAlertButton from "@/components/LineAlertButton";
 import MarketingPaywall from "@/components/MarketingPaywall";
 import PickStatusBanner from "@/components/PickStatusBanner";
 import { getYesterdayGlance, formatRecord, formatUnits } from "@/lib/records";
+import { getLeansEntries, leansTally } from "@/lib/leans";
 import PushPrompt from "@/components/PushPrompt";
 import IosInstallPrompt from "@/components/IosInstallPrompt";
 import { getPrefs, PREF_BOOKS } from "@/lib/prefs";
@@ -545,6 +546,19 @@ export default async function PicksPage({
       />
     );
   }
+
+  // The Leans (E11, 2026-12-06): today's ranked leans from the feed —
+  // leans[0] is the Best Lean; older feeds carrying only bestLean show
+  // it as the single lean. The tier's graded record rides along from
+  // its own ledger, never mixed with the main record.
+  const todaysLeans =
+    feed?.leans && feed.leans.length > 0
+      ? feed.leans
+      : feed?.bestLean
+        ? [feed.bestLean]
+        : [];
+  const leansEntries = await getLeansEntries().catch(() => []);
+  const leansRecord = leansTally(leansEntries);
 
   const editionSlots = feed?.editions || (feed?.slot ? [feed.slot] : []);
   const editions = editionSlots.map((s) => SLOT_LABEL[s] || s).join(" · ");
@@ -1330,27 +1344,55 @@ export default async function PicksPage({
             </div>
           </div>
 
-          {feed.bestLean && (
+          {(todaysLeans.length > 0 || leansRecord.played > 0) && (
             <div className="card p-5 mt-4">
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-bold uppercase tracking-widest text-gold">
-                  📌 Best Lean of the Day
+                  📌 The Leans
                 </span>
-                <span className="text-xs text-muted">Lean only · not a pick</span>
+                <span className="text-xs text-muted">Leans only · not picks</span>
               </div>
-              <p className="text-lg font-bold text-goldsoft mb-2">
-                {feed.bestLean.play}{" "}
-                <span className="text-gold">{feed.bestLean.price}</span>
-              </p>
-              <p className="text-sm text-paper mb-2">{feed.bestLean.game}</p>
-              {feed.bestLean.reasoning && (
-                <p className="text-sm text-muted">{feed.bestLean.reasoning}</p>
+              {todaysLeans.map((lean, i) => (
+                <div
+                  key={i}
+                  className={i > 0 ? "mt-4 border-t border-white/10 pt-4" : ""}
+                >
+                  <p className="text-lg font-bold text-goldsoft mb-2">
+                    <span className="mr-2 text-sm font-bold text-muted">
+                      #{i + 1}
+                    </span>
+                    {lean.play}{" "}
+                    <span className="text-gold">{lean.price}</span>
+                    {i === 0 && (
+                      <span className="ml-2 align-middle rounded bg-gold/20 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-gold">
+                        Best Lean
+                      </span>
+                    )}
+                  </p>
+                  <p className="text-sm text-paper mb-2">{lean.game}</p>
+                  {lean.reasoning && (
+                    <p className="text-sm text-muted">{lean.reasoning}</p>
+                  )}
+                </div>
+              ))}
+              {todaysLeans.length === 0 && (
+                <p className="text-sm text-muted">
+                  No leans today — nothing even leaned hard enough to publish.
+                </p>
               )}
-              <p className="mt-2 text-[11px] text-muted">
-                Our strongest lean today — it didn&apos;t clear the bar for
-                the card, so it&apos;s not a pick and it&apos;s not in the
-                record.
+              <p className="mt-3 text-[11px] text-muted">
+                The day&apos;s strongest sub-bar leans — none of them cleared
+                the bar for the card, so they&apos;re not picks. They grade
+                in their own Leans record, never in the main record.
               </p>
+              {leansRecord.played > 0 && (
+                <p className="mt-2 text-xs text-muted">
+                  Leans record: {leansRecord.wins}-{leansRecord.losses}
+                  {leansRecord.pushes > 0 ? `-${leansRecord.pushes}` : ""}{" "}
+                  all-time · {leansRecord.units >= 0 ? "+" : ""}
+                  {leansRecord.units.toFixed(2)}u
+                </p>
+              )}
             </div>
           )}
 

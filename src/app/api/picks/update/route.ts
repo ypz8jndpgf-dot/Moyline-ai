@@ -98,6 +98,10 @@ type PicksFeed = {
   /** Best Lean of the Day (2026-12-01): labeled sub-bar lean — display-only,
    *  never a grid pick, never paper-traded, never in the record. */
   bestLean?: { game: string; play: string; price: string; reasoning?: string } | null;
+  /** The Leans (2026-12-06, E11): up to 3 ranked sub-bar plays, #1 = the
+   *  Best Lean. Graded in their own Leans Ledger — never grid picks,
+   *  never paper-traded, never in the combined record. */
+  leans?: { game: string; play: string; price: string; reasoning?: string }[] | null;
   teaser: Ticket | null;
   parlay: Ticket | null;
   /** Weekend lookaheads (Thu/Fri in-season briefs). Keyed by type so NFL and NCAAB coexist. */
@@ -146,6 +150,7 @@ function isValidFeed(b: unknown): b is PicksFeed {
     (f.parlay === null || typeof f.parlay === "object") &&
     (f.lookahead === undefined || f.lookahead === null || typeof f.lookahead === "object") &&
     (f.bestLean === undefined || f.bestLean === null || typeof f.bestLean === "object") &&
+    (f.leans === undefined || f.leans === null || Array.isArray(f.leans)) &&
     (f.top3 === undefined || f.top3 === null || Array.isArray(f.top3)) &&
     (f.passes === undefined || f.passes === null || Array.isArray(f.passes)) &&
     validPickStatuses(f.picks) &&
@@ -297,6 +302,12 @@ export async function POST(req: Request) {
       existing = null;
     }
 
+    // The Leans (E11, 2026-12-06): a later edition's non-empty ranked
+    // list replaces the earlier one wholesale; missing/null/empty never
+    // erases — same rule as Top 3. Graded via /api/leans, NOT paper-traded.
+    const mergedLeans =
+      body.leans && body.leans.length > 0 ? body.leans : existing?.leans;
+
     const { merged: mergedPicks, added: addedPicks } = mergePicks(existing?.picks || [], body.picks);
     const { merged: mergedProps } = mergePicks(existing?.props || [], body.props || []);
     const { merged: mergedBackpage } = mergePicks(existing?.backpage || [], (body as PicksFeed).backpage || []);
@@ -320,7 +331,10 @@ export async function POST(req: Request) {
       // Same rule for the Best Lean (2026-12-01): a non-null push sets it,
       // a null/absent one never erases an earlier edition's lean.
       // Display-only — deliberately NOT paper-traded below (unlike longshot).
-      bestLean: body.bestLean || existing?.bestLean || null,
+      // E11 (2026-12-06): bestLean stays = leans[0] — a push carrying a
+      // leans list but no explicit bestLean derives it from the list.
+      bestLean: body.bestLean || body.leans?.[0] || existing?.bestLean || null,
+      leans: mergedLeans,
       // Top 3 Football Plays (#59): a later edition's non-empty list
       // replaces the earlier one wholesale; missing/null/empty never erases.
       top3:
