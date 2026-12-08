@@ -152,12 +152,16 @@ const QUOTA_KEY = "moyline:odds:quota";
 const ARCHIVE_PREFIX = "moyline:odds:archive:";
 const ARCHIVE_TTL_SECONDS = 200 * 24 * 60 * 60; // 200 days
 
-/** Redis key for one ET day's price archive (YYYY-MM-DD, America/New_York). */
-function archiveKeyFor(fetchedAt: number): string {
-  const day = new Date(fetchedAt).toLocaleDateString("en-CA", {
+/** ET calendar day (YYYY-MM-DD, America/New_York) containing a timestamp. */
+function etDay(fetchedAt: number): string {
+  return new Date(fetchedAt).toLocaleDateString("en-CA", {
     timeZone: "America/New_York",
   });
-  return ARCHIVE_PREFIX + day;
+}
+
+/** Redis key for one ET day's price archive (YYYY-MM-DD, America/New_York). */
+function archiveKeyFor(fetchedAt: number): string {
+  return ARCHIVE_PREFIX + etDay(fetchedAt);
 }
 
 /**
@@ -278,6 +282,125 @@ export async function getArchivedOdds(date: string): Promise<OddsSnapshot | null
   }
 }
 
+// ---------------------------------------------------------------------------
+// Per-refresh price archive (A-SHADOW-1 prerequisite, Dec 8, 2026): the
+// per-day archive above keeps only the day's LAST refresh, but the
+// shadow grades its flags against the snapshot in force at each brief
+// edition — so every non-conservative refresh ALSO writes a compact
+// per-event price record under its own key:
+//   moyline:odds:prices:<ET day>:<fetchedAt ms>
+// Rows strip display titles (sport/book names are stable keys) to stay
+// near the registered ~75–95 KB/day gzipped target. The Pinnacle
+// anchor rides along as just another book key, so anchor coverage per
+// refresh is directly countable by any reader. Same 200-day TTL.
+// ---------------------------------------------------------------------------
+const PRICE_ARCHIVE_PREFIX = "moyline:odds:prices:";
+
+export interface PriceRow {
+  id: string;
+  sport: string;
+  commence: string;
+  home: string;
+  away: string;
+  /** book key -> market key -> outcomes (name, american price, point?) */
+  books: Record<
+    string,
+    Record<string, { name: string; price: number; point?: number }[]>
+  >;
+}
+
+export interface PriceSnapshot {
+  fetchedAt: number;
+  rows: PriceRow[];
+}
+
+function toPriceRows(events: OddsEvent[]): PriceRow[] {
+  return events.map((e) => {
+    const books: PriceRow["books"] = {};
+    for (const bm of e.bookmakers || []) {
+      const markets: PriceRow["books"][string] = {};
+      for (const m of bm.markets || []) {
+        markets[m.key] = (m.outcomes || []).map((o) => ({
+          name: o.name,
+          price: o.price,
+          ...(o.point !== undefined ? { point: o.point } : {}),
+        }));
+      }
+      books[bm.key] = markets;
+    }
+    return {
+      id: e.id,
+      sport: e.sport_key,
+      commence: e.commence_time,
+      home: e.home_team,
+      away: e.away_team,
+      books,
+    };
+  });
+}
+
+async function archiveRefreshPrices(
+  fetchedAt: number,
+  events: OddsEvent[]
+): Promise<{ ok: boolean; bytes: number }> {
+  try {
+    const redis = getRedis();
+    if (!redis) return { ok: false, bytes: 0 };
+    const snapshot: PriceSnapshot = { fetchedAt, rows: toPriceRows(events) };
+    const payload = Buffer.from(gzipSync(JSON.stringify(snapshot))).toString(
+      "base64"
+    );
+    await redis.set(
+      `${PRICE_ARCHIVE_PREFIX}${etDay(fetchedAt)}:${fetchedAt}`,
+      payload,
+      { ex: ARCHIVE_TTL_SECONDS }
+    );
+    return { ok: true, bytes: payload.length };
+  } catch {
+    /* best-effort — the live snapshot is unaffected */
+    return { ok: false, bytes: 0 };
+  }
+}
+
+/** All per-refresh price snapshots archived on one ET day, oldest first. */
+export async function getPriceSnapshots(date: string): Promise<PriceSnapshot[]> {
+  try {
+    const redis = getRedis();
+    if (!redis) return [];
+    const keys = await redis.keys(`${PRICE_ARCHIVE_PREFIX}${date}:*`);
+    const out: PriceSnapshot[] = [];
+    for (const key of keys) {
+      const raw = await redis.get<string>(key);
+      if (!raw) continue;
+      const parsed = JSON.parse(
+        gunzipSync(Buffer.from(raw, "base64")).toString("utf8")
+      ) as PriceSnapshot;
+      if (parsed && Array.isArray(parsed.rows)) out.push(parsed);
+    }
+    return out.sort((a, b) => a.fetchedAt - b.fetchedAt);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The price snapshot in force at a moment: the latest refresh at or
+ * before `ts`, searching ts's ET day then the day before (a 7am brief
+ * edition reads the 5am refresh; a just-after-midnight read reaches
+ * back to the prior evening's).
+ */
+export async function getPriceSnapshotAt(ts: number): Promise<PriceSnapshot | null> {
+  const all = [
+    ...(await getPriceSnapshots(etDay(ts - 24 * 3600 * 1000))),
+    ...(await getPriceSnapshots(etDay(ts))),
+  ];
+  let best: PriceSnapshot | null = null;
+  for (const s of all) {
+    if (s.fetchedAt <= ts && (!best || s.fetchedAt > best.fetchedAt)) best = s;
+  }
+  return best;
+}
+
 async function readOddsSnapshot(): Promise<OddsSnapshot | null> {
   try {
     const redis = getRedis();
@@ -391,6 +514,10 @@ export interface RefreshResult {
   /** True when this refresh wrote the per-day price archive to Redis. */
   archived?: boolean;
   archiveKey?: string;
+  /** True when this refresh wrote its per-refresh price archive record. */
+  priceArchived?: boolean;
+  /** Base64 payload size of the per-refresh price record (bytes). */
+  priceArchiveBytes?: number;
 }
 
 async function fetchSport(
@@ -550,8 +677,15 @@ export async function refreshOdds(
     ).length;
     let archived = false;
     if (!conservative) archived = await archiveOddsSnapshot(now, finalEvents);
+    let priceArchived = false;
+    let priceArchiveBytes = 0;
+    if (!conservative) {
+      const pa = await archiveRefreshPrices(now, finalEvents);
+      priceArchived = pa.ok;
+      priceArchiveBytes = pa.bytes;
+    }
     console.log(
-      `[refresh] pinnacleEvents=${pinnacleEvents} archived=${archived} archiveKey=${archiveKeyFor(now)}`
+      `[refresh] pinnacleEvents=${pinnacleEvents} archived=${archived} priceArchived=${priceArchived} priceBytes=${priceArchiveBytes} archiveKey=${archiveKeyFor(now)}`
     );
     await snapshotOpenings(finalEvents);
     return {
@@ -566,6 +700,8 @@ export async function refreshOdds(
       pinnacleEvents,
       archived,
       archiveKey: archiveKeyFor(now),
+      priceArchived,
+      priceArchiveBytes,
     };
   }
 

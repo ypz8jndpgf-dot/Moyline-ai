@@ -113,6 +113,8 @@ export async function GET(req: Request) {
       pinnacleEvents: result.pinnacleEvents ?? null,
       archived: result.archived ?? false,
       archiveKey: result.archiveKey ?? null,
+      priceArchived: result.priceArchived ?? false,
+      priceArchiveBytes: result.priceArchiveBytes ?? 0,
       steamAlerts,
       steamEmailPaused: MEMBER_EMAIL_PAUSED,
       lineAlerts,
