@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { auth } from "@/lib/auth";
+import BetaAccess from "@/components/BetaAccess";
 import { getSubscription, hasAccess } from "@/lib/store";
 import { getPushInbox, PUSH_KIND_LABELS } from "@/lib/push-inbox";
 
@@ -46,9 +47,7 @@ export default async function InboxPage() {
           Members get a kept copy of every alert we send them — card-live, new picks, the ★ alarm, tail alerts — right here.
         </p>
         {session?.user ? (
-          <span className="inline-block px-8 py-3 rounded-full border border-gold/40 text-gold/70 font-bold text-xs tracking-[0.25em]">
-            BETA — INVITE ONLY
-          </span>
+          <BetaAccess email={email} />
         ) : (
           <Link href="/signin" className="btn-gold px-8 py-3 inline-block">
             Sign in

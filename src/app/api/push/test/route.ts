@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { sendTestPush, tryConsumeTestPush } from "@/lib/push";
+import { getSubscription, hasAccess } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +25,19 @@ export async function POST() {
     return NextResponse.json(
       { ok: false, reason: "signed-out", error: "Sign in required" },
       { status: 401 }
+    );
+  }
+
+  // Member gate: test pushes ride the member alert path.
+  const memberSub = await getSubscription(email);
+  if (!(await hasAccess(email, memberSub))) {
+    return NextResponse.json(
+      {
+        ok: false,
+        reason: "beta",
+        error: "Push alerts are for members during the invite-only beta.",
+      },
+      { status: 403 }
     );
   }
 

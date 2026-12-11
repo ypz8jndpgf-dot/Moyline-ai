@@ -15,7 +15,26 @@ export async function POST(req: Request) {
   const session = await auth();
   const email = session?.user?.email;
   if (!email) {
-    return NextResponse.json({ error: "Sign in first" }, { status: 401 });
+    return NextResponse.json(
+      {
+        error:
+          "Sign in first — and heads up, MoyLine is invite-only beta right now, so checkout isn't open yet. You can request access from the pricing page.",
+      },
+      { status: 401 }
+    );
+  }
+
+  // Checkout is dark during the invite-only beta (no Stripe env in prod).
+  // Say so plainly instead of leaking a raw config error.
+  if (!process.env.STRIPE_SECRET_KEY) {
+    return NextResponse.json(
+      {
+        error:
+          "Checkout isn't open yet — MoyLine is in invite-only beta and the founding class is in. Request access and we'll reach out when spots open.",
+        code: "beta",
+      },
+      { status: 503 }
+    );
   }
 
   // Owner never pays
@@ -44,9 +63,13 @@ export async function POST(req: Request) {
       metadata: { email, tier },
     });
     return NextResponse.json({ url: checkout.url });
-  } catch (e) {
+  } catch {
+    // Never surface raw provider/config errors to the buyer.
     return NextResponse.json(
-      { error: e instanceof Error ? e.message : "Stripe checkout failed" },
+      {
+        error:
+          "Checkout couldn't start just now. If this keeps happening, email support@moylineai.com and we'll sort it out.",
+      },
       { status: 500 }
     );
   }

@@ -15,6 +15,7 @@ import { getTrendCards, getRecalBetsAnalyzed } from "@/lib/records";
 import PromoVideo from "@/components/PromoVideo";
 import LongshotStrip from "@/components/LongshotStrip";
 import LeansStrip from "@/components/LeansStrip";
+import BetaAccess from "@/components/BetaAccess";
 import { auth } from "@/lib/auth";
 import { getPrefs } from "@/lib/prefs";
 import { getPicksFeed } from "@/lib/picks";
@@ -206,15 +207,13 @@ export default async function Home() {
           Beta access
         </p>
         <h2 className="font-display text-2xl sm:text-3xl mb-2">
-          Get every pick. <span className="gold-text">Every day.</span>
+          Every play that clears the bar. <span className="gold-text">Nothing padded.</span>
         </h2>
         <p className="text-sm text-muted max-w-xl mx-auto mb-5">
           The full card, the Undercard, the Lab and Builder — plus steam alerts
           the moment a line moves on your games.
         </p>
-        <span className="inline-block px-6 py-3 rounded-full border border-gold/40 text-gold/70 font-bold text-xs tracking-[0.25em]">
-          BETA — INVITE ONLY
-        </span>
+        <BetaAccess />
       </div>
     </div>
   );

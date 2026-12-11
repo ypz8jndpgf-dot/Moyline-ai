@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { auth } from "@/lib/auth";
+import BetaAccess from "@/components/BetaAccess";
 import { getSubscription, hasAccess } from "@/lib/store";
 import { getPicksFeed } from "@/lib/picks";
 import LabBuilder from "./LabBuilder";
@@ -32,9 +33,7 @@ export default async function LabPage() {
         <LabPromo legCount={legCount} />
         <div className="text-center py-6">
           {session?.user ? (
-            <span className="inline-block px-8 py-3 rounded-full border border-gold/40 text-gold/70 font-bold text-xs tracking-[0.25em]">
-              BETA — INVITE ONLY
-            </span>
+            <BetaAccess email={email} />
           ) : (
             <Link
               href="/signin"

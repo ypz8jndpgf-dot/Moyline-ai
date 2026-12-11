@@ -1,6 +1,21 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { readTails, writeTails, Tail } from "@/lib/tails";
+import { getSubscription, hasAccess } from "@/lib/store";
+
+/** Member gate: tailing tracks member picks — members only. */
+async function memberGate(email: string): Promise<NextResponse | null> {
+  const sub = await getSubscription(email);
+  if (await hasAccess(email, sub)) return null;
+  return NextResponse.json(
+    {
+      code: "beta",
+      error:
+        "Tailing picks is for members during the invite-only beta. Request access and we'll reach out when a spot opens.",
+    },
+    { status: 403 }
+  );
+}
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +27,8 @@ export async function GET() {
   const session = await auth();
   const email = session?.user?.email;
   if (!email) return NextResponse.json({ error: "Sign in first" }, { status: 401 });
+  const gate = await memberGate(email);
+  if (gate) return gate;
   return NextResponse.json({ tails: await readTails(email) });
 }
 
@@ -28,6 +45,8 @@ export async function POST(req: Request) {
   const session = await auth();
   const email = session?.user?.email;
   if (!email) return NextResponse.json({ error: "Sign in first" }, { status: 401 });
+  const gate = await memberGate(email);
+  if (gate) return gate;
 
   let body: {
     game?: string;

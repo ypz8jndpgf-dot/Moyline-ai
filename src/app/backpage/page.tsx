@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { auth } from "@/lib/auth";
+import BetaAccess from "@/components/BetaAccess";
 import { getSubscription, hasAccess } from "@/lib/store";
 import { getPicksFeed, type FeedPick } from "@/lib/picks";
 import { pickWinEdge } from "@/lib/winprob";
@@ -56,18 +57,18 @@ export default async function Backpage() {
           The next tier of plays — genuine-edge leans that didn't clear the
           main card's bar.
         </p>
-        <Link
-          href="/signin"
-          className="btn-gold px-6 py-3 rounded font-bold inline-block"
-        >
-          Sign in
-        </Link>
-        {session?.user && (
-          <div className="mt-4">
-            <span className="inline-block px-6 py-2.5 rounded-full border border-gold/40 text-gold/70 font-bold text-xs tracking-[0.25em]">
-              BETA — INVITE ONLY
-            </span>
-          </div>
+        {session?.user ? (
+          <BetaAccess email={email} />
+        ) : (
+          <>
+            <Link
+              href="/signin"
+              className="btn-gold px-6 py-3 rounded font-bold inline-block mb-6"
+            >
+              Sign in
+            </Link>
+            <BetaAccess />
+          </>
         )}
       </div>
     );

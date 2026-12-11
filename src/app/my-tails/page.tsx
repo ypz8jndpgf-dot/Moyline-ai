@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { auth } from "@/lib/auth";
+import BetaAccess from "@/components/BetaAccess";
 import { getSubscription, hasAccess, getTrackRecord } from "@/lib/store";
 import { readTails } from "@/lib/tails";
 import { formatUnits } from "@/lib/records";
@@ -85,9 +86,7 @@ export default async function MyTailsPage() {
         <h1 className="font-display text-4xl mb-4">MY TAILS</h1>
         <p className="text-muted mb-6">Members can tap “Tailed it” on any pick and track their own record here.</p>
         {session?.user ? (
-          <span className="inline-block px-8 py-3 rounded-full border border-gold/40 text-gold/70 font-bold text-xs tracking-[0.25em]">
-            BETA — INVITE ONLY
-          </span>
+          <BetaAccess email={email} />
         ) : (
           <Link href="/signin" className="btn-gold px-8 py-3 inline-block">
             Sign in

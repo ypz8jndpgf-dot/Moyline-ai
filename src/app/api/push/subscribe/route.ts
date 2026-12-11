@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { saveSubscription, getVapidPublicKey } from "@/lib/push";
+import { getSubscription, hasAccess } from "@/lib/store";
 
 /**
  * Stores a member's push subscription (member must be signed in).
@@ -11,6 +12,14 @@ export async function POST(req: Request) {
   const email = session?.user?.email?.toLowerCase() || "";
   if (!email) {
     return NextResponse.json({ ok: false, error: "Sign in required" }, { status: 401 });
+  }
+  // Member gate: push alerts are a member feature.
+  const memberSub = await getSubscription(email);
+  if (!(await hasAccess(email, memberSub))) {
+    return NextResponse.json(
+      { ok: false, code: "beta", error: "Push alerts are for members during the invite-only beta." },
+      { status: 403 }
+    );
   }
 
   let body: unknown;

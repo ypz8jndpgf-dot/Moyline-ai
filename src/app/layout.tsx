@@ -7,6 +7,7 @@ import FeedbackForm from "@/components/FeedbackForm";
 import Providers from "@/components/Providers";
 import { auth } from "@/lib/auth";
 import { isFounder } from "@/lib/store";
+import { SignOutButton } from "@/components/BetaAccess";
 
 /** Founder sticker — shown only to founding (beta) members, who hold lifetime free access. */
 function FounderPill() {
@@ -66,6 +67,7 @@ async function Nav() {
       >
         {email.split("@")[0]}
       </Link>
+      <SignOutButton />
     </>
   ) : (
     <Link

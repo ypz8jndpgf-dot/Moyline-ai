@@ -2,6 +2,17 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { getPrefs, setPrefs, PREF_BOOKS } from "@/lib/prefs";
 import { SPORT_LABELS } from "@/lib/odds-shared";
+import { getSubscription, hasAccess } from "@/lib/store";
+
+/** Member gate: prefs personalize the member card — members only. */
+async function memberGate(email: string): Promise<NextResponse | null> {
+  const sub = await getSubscription(email);
+  if (await hasAccess(email, sub)) return null;
+  return NextResponse.json(
+    { ok: false, code: "beta", error: "Members only during the invite-only beta." },
+    { status: 403 }
+  );
+}
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +21,8 @@ export async function GET() {
   const session = await auth();
   const email = session?.user?.email;
   if (!email) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const gate = await memberGate(email);
+  if (gate) return gate;
   const prefs = await getPrefs(email);
   return NextResponse.json({ ok: true, prefs });
 }
@@ -18,6 +31,8 @@ export async function POST(req: Request) {
   const session = await auth();
   const email = session?.user?.email;
   if (!email) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const gate = await memberGate(email);
+  if (gate) return gate;
   let body: { sports?: unknown; book?: unknown; tailAlerts?: unknown } = {};
   try {
     body = await req.json();

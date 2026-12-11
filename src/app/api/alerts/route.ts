@@ -1,6 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { getAlerts, addAlert, removeAlert } from "@/lib/alerts";
+import { getSubscription, hasAccess } from "@/lib/store";
+
+/**
+ * Member gate (fix-now batch, Dec 10 2026): line alerts are a member
+ * feature — a self-registered magic-link email is not membership.
+ * Returns a 403 response for nonmembers, null for members. DELETE is
+ * deliberately session-only so anyone can cancel their own alerts.
+ */
+async function memberGate(email: string): Promise<NextResponse | null> {
+  const sub = await getSubscription(email);
+  if (await hasAccess(email, sub)) return null;
+  return NextResponse.json(
+    {
+      ok: false,
+      code: "beta",
+      error:
+        "Line alerts are for members during the invite-only beta. Request access and we'll reach out when a spot opens.",
+    },
+    { status: 403 }
+  );
+}
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +32,8 @@ export async function GET() {
   if (!email) {
     return NextResponse.json({ ok: false, error: "Not signed in" }, { status: 401 });
   }
+  const gate = await memberGate(email);
+  if (gate) return gate;
   const alerts = await getAlerts(email);
   return NextResponse.json({ ok: true, alerts });
 }
@@ -22,6 +45,8 @@ export async function POST(req: NextRequest) {
   if (!email) {
     return NextResponse.json({ ok: false, error: "Not signed in" }, { status: 401 });
   }
+  const gate = await memberGate(email);
+  if (gate) return gate;
   const body = await req.json();
   const { game, gameLabel, market, side, target } = body;
   if (!game || !gameLabel || !market || !side || typeof target !== "number") {

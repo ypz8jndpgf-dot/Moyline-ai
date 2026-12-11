@@ -2,6 +2,9 @@ import Link from "next/link";
 import type { PicksFeed } from "@/lib/picks";
 import { getTrackRecord } from "@/lib/store";
 import { pickWinEdge } from "@/lib/winprob";
+import BetaAccess from "@/components/BetaAccess";
+import LeansStrip from "@/components/LeansStrip";
+import LongshotStrip from "@/components/LongshotStrip";
 
 /**
  * Marketing paywall page for non-members.
@@ -14,12 +17,14 @@ export default async function MarketingPaywall({
   ctaLabel,
   subline,
   betaPlaceholder,
+  signedInEmail,
 }: {
   feed: PicksFeed | null;
   ctaHref: string;
   ctaLabel: string;
   subline: string;
   betaPlaceholder?: boolean;
+  signedInEmail?: string | null;
 }) {
   const picks = feed?.picks || [];
   const freePick = picks.find((p) => p.star) || picks[0] || null;
@@ -49,8 +54,17 @@ export default async function MarketingPaywall({
           MoyLine AI Pro
         </p>
         <h1 className="font-display text-5xl sm:text-6xl mb-4 leading-tight">
-          Every edge.<br />
-          <span className="gold-text">Every day.</span>
+          {picks.length === 0 ? (
+            <>
+              No edge today.<br />
+              <span className="gold-text">No filler either.</span>
+            </>
+          ) : (
+            <>
+              Every edge that clears the bar.<br />
+              <span className="gold-text">Nothing padded.</span>
+            </>
+          )}
         </h1>
         <div className="mb-5">
           <span className="inline-block px-4 py-1.5 rounded-full border border-gold/40 bg-gold/10 text-gold text-[11px] font-bold uppercase tracking-[0.25em]">
@@ -69,18 +83,40 @@ export default async function MarketingPaywall({
           clear a strict quantified edge bar. No filler. No forced plays.
         </p>
         {betaPlaceholder ? (
-          <span className="inline-block px-10 py-4 rounded-full border border-gold/40 text-gold/70 font-bold text-sm tracking-[0.25em]">
-            BETA — INVITE ONLY
-          </span>
+          <BetaAccess email={signedInEmail} />
         ) : (
           <>
             <Link href={ctaHref} className="btn-gold px-10 py-4 inline-block text-lg font-bold rounded-full">
               {ctaLabel}
             </Link>
-            <p className="text-xs text-muted mt-3">Day, week, and monthly passes available</p>
+            <p className="text-xs text-muted mt-3 mb-6">
+              Invite-only beta — checkout opens at public launch. No invite yet?
+            </p>
+            <BetaAccess />
           </>
         )}
       </div>
+
+      {/* Empty grid, honestly (fix-now batch, Dec 10 2026): on zero-pick
+          days strangers used to get only the paywall pitch. Say the card
+          is empty because nothing cleared the bar, and point at the
+          free Leans / Longshot surfaces instead. */}
+      {picks.length === 0 && (
+        <div className="mb-8">
+          <div className="card p-6 mb-4 text-center">
+            <p className="font-display text-2xl mb-2">
+              No plays cleared the bar today.
+            </p>
+            <p className="text-sm text-muted max-w-xl mx-auto">
+              The full slate was researched and the card is empty rather
+              than padded — that discipline is the product. Free today,
+              no invite needed: the Leans and the Longshot of the Day.
+            </p>
+          </div>
+          <LeansStrip />
+          <LongshotStrip />
+        </div>
+      )}
 
       {/* Social proof */}
       {starRecord && (
@@ -102,7 +138,7 @@ export default async function MarketingPaywall({
       <div className="grid sm:grid-cols-2 gap-4 mb-8">
         {[
           ["🎯 Daily card", "Every play that clears our edge bar, stamped with its model win% and edge. Never padded."],
-          ["🎁 Teaser + Parlay", "Wong-rule teaser and quantified parlay of the day, every day."],
+          ["🎁 Teaser + Parlay", "Wong-rule teaser and quantified parlay when they clear the bar — never forced."],
           ["🧪 Parlay Lab", "Build your own tickets from today's edges — we find the best combos."],
           ["🔨 Ticket Builder", "DIY parlay builder with AI verdict on your ticket's true edge."],
           ["🔔 Line alerts", "Set target lines, get pushed the instant books hit your number."],
@@ -173,9 +209,11 @@ export default async function MarketingPaywall({
             </div>
           ))}
         </div>
-        <Link href={ctaHref} className="btn-gold px-10 py-3 inline-block font-bold rounded-full mt-6">
-          {ctaLabel}
-        </Link>
+        <p className="text-xs text-muted mt-6">
+          Prices at public launch — checkout isn&apos;t open during the
+          invite-only beta. Request access above and we&apos;ll reach out
+          when a spot opens.
+        </p>
       </div>
       )}
 

@@ -5,6 +5,7 @@ import { getPicksFeed } from "@/lib/picks";
 import { getShowcaseRecords } from "@/lib/records";
 import { answerQuestion, type AskData, type ChatTurn } from "@/lib/ask-engine";
 import { recordAskStat } from "@/lib/ask-stats";
+import { getSubscription, hasAccess } from "@/lib/store";
 
 /**
  * Ask MoyAI — conversational endpoint.
@@ -40,6 +41,19 @@ export async function POST(req: NextRequest) {
   const session = await auth();
   if (!session?.user?.email) {
     return NextResponse.json({ error: "Sign in to ask MoyAI." }, { status: 401 });
+  }
+  // Member gate (fix-now batch, Dec 10 2026): a self-registered magic-link
+  // email is not membership. Ask is fed today's card — members only.
+  const sub = await getSubscription(session.user.email);
+  if (!(await hasAccess(session.user.email, sub))) {
+    return NextResponse.json(
+      {
+        error:
+          "Ask MoyAI is for members during the invite-only beta. Request access and we'll reach out when a spot opens — today's Leans and Longshot are free on the home page.",
+        code: "beta",
+      },
+      { status: 403 }
+    );
   }
   try {
     const body = await req.json().catch(() => ({}));

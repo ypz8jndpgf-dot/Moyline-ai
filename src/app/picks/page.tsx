@@ -538,6 +538,7 @@ export default async function PicksPage({
         ctaHref="/signin"
         ctaLabel="Sign in"
         betaPlaceholder={!!session?.user}
+        signedInEmail={email}
         subline={
           session?.user
             ? `Signed in as ${email} — no active subscription.`
