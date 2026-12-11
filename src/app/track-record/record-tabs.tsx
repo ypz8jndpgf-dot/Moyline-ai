@@ -5,6 +5,10 @@ import type { TrackPick, TrackRecord } from "@/lib/store";
 import type { DaySummary, RecordAnalytics, SegmentRow } from "@/lib/records";
 import type { ClvMovement } from "@/lib/clv";
 import type { CalibrationData } from "@/lib/calibration";
+import type { LeansEntry, LeansTally } from "@/lib/leans";
+
+/** Leans Ledger row as prepared server-side (units already resolved). */
+export type LeansRow = LeansEntry & { units: number };
 
 type Tab = "all" | "opt";
 
@@ -690,16 +694,91 @@ const regimeRules = (betsAnalyzed: number) => [
   ["Sharpened stars", "★ only for NHL/NFL ML & spread — 74% hit rate"],
 ];
 
+/**
+ * Leans Ledger (optimization #106, 2026-12-11): every graded lean,
+ * row by row, so the tally members see on /picks and the homepage
+ * ties out like everything else on this page. Deliberately fenced
+ * off below the main record — leans are sub-bar plays graded in
+ * their own record, never counted above.
+ */
+function LeansLedger({ rows, tally: t }: { rows: LeansRow[]; tally: LeansTally }) {
+  if (rows.length === 0) return null;
+  return (
+    <div id="leans" className="mt-12 scroll-mt-24">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-2">
+        <span className="text-xs font-bold uppercase tracking-[0.3em] text-gold">
+          📌 Leans Ledger
+        </span>
+        <span className="text-sm text-muted">
+          {t.wins}-{t.losses}
+          {t.pushes > 0 ? `-${t.pushes}` : ""} all-time · {fmtUnits2(t.units)}
+        </span>
+      </div>
+      <p className="text-xs text-muted mb-4 max-w-2xl">
+        The day&apos;s strongest sub-bar leans, graded at their published
+        prices (1u flat). Separate from the main record above — leans never
+        count in it, and it never borrows their wins.
+      </p>
+      <div className="card overflow-hidden border-gold/20">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-[10px] uppercase tracking-[0.2em] text-muted border-b border-line bg-white/[0.02]">
+                <th className="text-left p-3.5">Date</th>
+                <th className="text-left p-3.5">Game</th>
+                <th className="text-left p-3.5">Play</th>
+                <th className="text-left p-3.5">Price</th>
+                <th className="text-left p-3.5">Result</th>
+                <th className="text-right p-3.5">Units</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, i) => (
+                <tr
+                  key={`${row.date}|${row.game}|${row.play}|${i}`}
+                  className="border-b border-line/50 last:border-0 hover:bg-white/[0.02] transition-colors"
+                >
+                  <td className="p-3.5 text-muted text-xs whitespace-nowrap">{row.date}</td>
+                  <td className="p-3.5 font-bold">
+                    {row.game}
+                    {row.final && (
+                      <span className="block text-muted font-normal text-xs mt-0.5">{row.final}</span>
+                    )}
+                  </td>
+                  <td className="p-3.5 whitespace-nowrap">{row.play}</td>
+                  <td className="p-3.5 text-muted text-xs whitespace-nowrap">{row.price}</td>
+                  <td className="p-3.5"><ResultBadge result={row.result} /></td>
+                  <td
+                    className={`p-3.5 text-right whitespace-nowrap font-bold ${
+                      row.units > 0 ? "text-emerald-400" : row.units < 0 ? "text-red-400" : "text-zinc-400"
+                    }`}
+                  >
+                    {fmtUnits2(row.units)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function RecordTabs({
   rec,
   analytics,
   clvByPick,
   calibration,
+  leansRows,
+  leansTally,
 }: {
   rec: TrackRecord;
   analytics: RecordAnalytics;
   clvByPick?: Record<string, ClvMovement>;
   calibration: CalibrationData;
+  leansRows: LeansRow[];
+  leansTally: LeansTally;
 }) {
   const [tab, setTab] = useState<Tab>("all");
   const optStart = rec.optimizedStartDate ?? "2026-10-16";
@@ -786,6 +865,7 @@ export default function RecordTabs({
       <SegmentTables analytics={analytics} />
       <CalibrationSection cal={calibration} />
       <PickTable picks={shown} clvByPick={clvByPick} />
+      <LeansLedger rows={leansRows} tally={leansTally} />
 
       {rec.note && <p className="text-xs text-muted mt-4 max-w-2xl">{rec.note}</p>}
       <p className="text-xs text-muted mt-4">Analysis for entertainment purposes — not financial advice.</p>

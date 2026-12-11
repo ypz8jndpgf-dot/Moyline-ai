@@ -713,6 +713,26 @@ export default async function PicksPage({
     }
   }
 
+  // "Line moved against you" on the Leans block (optimization #105):
+  // leans showed only the static published price all day, so a late
+  // tailer took a worse number blind. Same cached board and same
+  // movedAgainstNote math as the grid (#16); the market is inferred
+  // from the play text (leans carry no market field), and prop leans
+  // resolve to no board cell, so they simply get no note. No
+  // edge-gone badge — leans carry no quantified edge to lose.
+  const leanMovedNotes: (string | null)[] = todaysLeans.map((lean) => {
+    const synthetic = {
+      game: lean.game,
+      play: lean.play,
+      price: lean.price,
+      confidence: 0,
+    };
+    const bg = findBoardGame(synthetic, boardGames);
+    if (!bg) return null;
+    const note = movedAgainstNote(synthetic, bestPriceForPick(synthetic, bg));
+    return note ? note.replace("against this pick", "against this lean") : null;
+  });
+
   // Steam section: the same strict selection as the alert emails — the
   // pick's own game, market and side only, collapsed to one line per
   // game+market+side across books. (The old per-pick fuzzy matcher listed
@@ -1371,6 +1391,13 @@ export default async function PicksPage({
                     )}
                   </p>
                   <p className="text-sm text-paper mb-2">{lean.game}</p>
+                  {leanMovedNotes[i] && (
+                    <p className="text-xs mb-2">
+                      <span className="inline-block bg-red-500/10 text-red-200/80 px-2 py-0.5 rounded">
+                        ⚠ {leanMovedNotes[i]}
+                      </span>
+                    </p>
+                  )}
                   {lean.reasoning && (
                     <p className="text-sm text-muted">{lean.reasoning}</p>
                   )}
@@ -1388,10 +1415,12 @@ export default async function PicksPage({
               </p>
               {leansRecord.played > 0 && (
                 <p className="mt-2 text-xs text-muted">
-                  Leans record: {leansRecord.wins}-{leansRecord.losses}
-                  {leansRecord.pushes > 0 ? `-${leansRecord.pushes}` : ""}{" "}
-                  all-time · {leansRecord.units >= 0 ? "+" : ""}
-                  {leansRecord.units.toFixed(2)}u
+                  <Link href="/track-record#leans" className="underline hover:text-gold">
+                    Leans record: {leansRecord.wins}-{leansRecord.losses}
+                    {leansRecord.pushes > 0 ? `-${leansRecord.pushes}` : ""}{" "}
+                    all-time · {leansRecord.units >= 0 ? "+" : ""}
+                    {leansRecord.units.toFixed(2)}u
+                  </Link>
                 </p>
               )}
             </div>

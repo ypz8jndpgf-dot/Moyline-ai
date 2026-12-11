@@ -82,6 +82,20 @@ export interface LeansTally {
   units: number; // flat 1u: win pays odds/100, loss −1, push 0
 }
 
+/** Units for one entry (flat 1u) — grader-supplied verbatim when
+ *  present, otherwise computed from the published price. Shared by
+ *  the tally and the /track-record Leans Ledger rows (#106) so the
+ *  rows a member sums always tie to the tally. */
+export function leansEntryUnits(e: LeansEntry): number {
+  if (typeof e.units === "number" && Number.isFinite(e.units)) return e.units;
+  const odds = leansOdds(e.price);
+  if (e.result === "Win") {
+    return odds !== null ? (odds > 0 ? odds / 100 : 100 / Math.abs(odds)) : 0;
+  }
+  if (e.result === "Loss") return -1;
+  return 0;
+}
+
 export function leansTally(entries: LeansEntry[]): LeansTally {
   let wins = 0;
   let losses = 0;
@@ -91,16 +105,7 @@ export function leansTally(entries: LeansEntry[]): LeansTally {
     if (e.result === "Win") wins++;
     else if (e.result === "Loss") losses++;
     else pushes++;
-    if (typeof e.units === "number" && Number.isFinite(e.units)) {
-      units += e.units;
-      continue;
-    }
-    const odds = leansOdds(e.price);
-    if (e.result === "Win") {
-      if (odds !== null) units += odds > 0 ? odds / 100 : 100 / Math.abs(odds);
-    } else if (e.result === "Loss") {
-      units -= 1;
-    }
+    units += leansEntryUnits(e);
   }
   return {
     played: entries.length,

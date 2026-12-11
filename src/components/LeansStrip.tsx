@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getPicksFeed } from "@/lib/picks";
 import { getLeansEntries, leansTally } from "@/lib/leans";
 
@@ -45,10 +46,12 @@ export default async function LeansStrip() {
         </p>
         {tally.played > 0 && (
           <p className="text-xs text-muted">
-            {tally.wins}-{tally.losses}
-            {tally.pushes > 0 ? `-${tally.pushes}` : ""} all-time ·{" "}
-            {tally.units >= 0 ? "+" : ""}
-            {tally.units.toFixed(2)}u
+            <Link href="/track-record#leans" className="underline hover:text-gold">
+              {tally.wins}-{tally.losses}
+              {tally.pushes > 0 ? `-${tally.pushes}` : ""} all-time ·{" "}
+              {tally.units >= 0 ? "+" : ""}
+              {tally.units.toFixed(2)}u
+            </Link>
           </p>
         )}
       </div>
