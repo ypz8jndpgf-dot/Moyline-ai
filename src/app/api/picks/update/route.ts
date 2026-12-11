@@ -97,11 +97,11 @@ type PicksFeed = {
   longshot?: { game: string; play: string; price: string; reasoning?: string } | null;
   /** Best Lean of the Day (2026-12-01): labeled sub-bar lean — display-only,
    *  never a grid pick, never paper-traded, never in the record. */
-  bestLean?: { game: string; play: string; price: string; reasoning?: string } | null;
+  bestLean?: { game: string; play: string; price: string; reasoning?: string; starts?: string } | null;
   /** The Leans (2026-12-06, E11): up to 3 ranked sub-bar plays, #1 = the
    *  Best Lean. Graded in their own Leans Ledger — never grid picks,
    *  never paper-traded, never in the combined record. */
-  leans?: { game: string; play: string; price: string; reasoning?: string }[] | null;
+  leans?: { game: string; play: string; price: string; reasoning?: string; starts?: string }[] | null;
   teaser: Ticket | null;
   parlay: Ticket | null;
   /** Weekend lookaheads (Thu/Fri in-season briefs). Keyed by type so NFL and NCAAB coexist. */

@@ -113,6 +113,8 @@ export type PicksFeed = {
     play: string;
     price: string;
     reasoning?: string;
+    /** Start time, e.g. "7:07pm ET" (optimization #107). Optional. */
+    starts?: string;
   } | null;
   /** The Leans (2026-12-06, epoch E11): up to 3 ranked sub-bar plays
    *  published daily under their own label, #1 being the Best Lean
@@ -125,6 +127,8 @@ export type PicksFeed = {
     play: string;
     price: string;
     reasoning?: string;
+    /** Start time, e.g. "7:07pm ET" (optimization #107). Optional. */
+    starts?: string;
   }[] | null;
   teaser: {
     legs: string[];

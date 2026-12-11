@@ -1373,7 +1373,16 @@ export default async function PicksPage({
                 </span>
                 <span className="text-xs text-muted">Leans only · not picks</span>
               </div>
-              {todaysLeans.map((lean, i) => (
+              {todaysLeans.map((lean, i) => {
+                // "Open at your book" (optimization #107): same link the
+                // grid (#76) and props strip (#91) carry, aimed at the
+                // book parsed from the price's trailing "(Book)".
+                const leanBook =
+                  lean.price?.match(/\(([^)]+)\)\s*$/)?.[1] ?? null;
+                const leanOpenUrl = leanBook
+                  ? bookSportsbookUrl(leanBook)
+                  : null;
+                return (
                 <div
                   key={i}
                   className={i > 0 ? "mt-4 border-t border-white/10 pt-4" : ""}
@@ -1390,7 +1399,12 @@ export default async function PicksPage({
                       </span>
                     )}
                   </p>
-                  <p className="text-sm text-paper mb-2">{lean.game}</p>
+                  <p className="text-sm text-paper mb-2">
+                    {lean.game}
+                    {lean.starts ? (
+                      <span className="text-muted"> · 🕐 starts {lean.starts}</span>
+                    ) : null}
+                  </p>
                   {leanMovedNotes[i] && (
                     <p className="text-xs mb-2">
                       <span className="inline-block bg-red-500/10 text-red-200/80 px-2 py-0.5 rounded">
@@ -1401,8 +1415,21 @@ export default async function PicksPage({
                   {lean.reasoning && (
                     <p className="text-sm text-muted">{lean.reasoning}</p>
                   )}
+                  {leanOpenUrl && leanBook && (
+                    <p className="mt-2">
+                      <a
+                        href={leanOpenUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs font-bold px-3 py-1.5 rounded-full border border-line text-muted hover:border-gold hover:text-gold transition-colors"
+                      >
+                        Open at {leanBook} →
+                      </a>
+                    </p>
+                  )}
                 </div>
-              ))}
+                );
+              })}
               {todaysLeans.length === 0 && (
                 <p className="text-sm text-muted">
                   No leans today — nothing even leaned hard enough to publish.
