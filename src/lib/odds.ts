@@ -807,3 +807,89 @@ async function snapshotOpenings(events: OddsEvent[]) {
 export async function getOpenings(): Promise<Record<string, OpeningBook>> {
   return loadOpenings();
 }
+
+// ---------------------------------------------------------------------------
+// X-SHADOW measurement pull (Dec 11, 2026): one-off us_ex exchange
+// (Novig/ProphetX) fetch for the measurement plan in
+// workspace/research_notes/edge-sweep-20261210/. Runs server-side because
+// ODDS_API_KEY is a Vercel sensitive env var, unreadable via API from
+// outside. Fixed sports/books/markets — no caller input reaches the
+// upstream URL. Results are returned to the caller only: never merged
+// into the board snapshot, never archived, never shown to members.
+// Quota guardrail mirrors the plan: abort at >=75% used or <500 left.
+// A 10-minute Redis cooldown prevents accidental double-spend on retry.
+// ---------------------------------------------------------------------------
+const EXCHANGE_BOOKS = ["novig", "prophetx"];
+const X_MEASUREMENT_COOLDOWN_KEY = "moyline:x-measurement:last-pull";
+
+export interface ExchangeMeasurementResult {
+  ok: boolean;
+  error?: string;
+  fetchedAt: number;
+  sports: string[];
+  quotaBefore: { used: number; remaining: number; pct: number } | null;
+  quotaAfter: { used: number; remaining: number; pct: number } | null;
+  pulls: Record<string, OddsEvent[] | { error: string }>;
+}
+
+export async function fetchExchangeMeasurement(): Promise<ExchangeMeasurementResult> {
+  const fetchedAt = Date.now();
+  const { apiKey, sports } = getConfig();
+  const empty: ExchangeMeasurementResult = {
+    ok: false,
+    fetchedAt,
+    sports,
+    quotaBefore: null,
+    quotaAfter: null,
+    pulls: {},
+  };
+  if (!apiKey) return { ...empty, error: "ODDS_API_KEY is not set" };
+
+  await loadQuotaState();
+  const quotaBefore = await getQuotaState();
+  if (!quotaBefore) {
+    return { ...empty, error: "quota state unknown — refusing to spend blind" };
+  }
+  if (quotaBefore.pct >= QUOTA_CONSERVATIVE_PCT || quotaBefore.remaining < 500) {
+    return {
+      ...empty,
+      quotaBefore,
+      error: `quota guardrail: ${(quotaBefore.pct * 100).toFixed(1)}% used, ${quotaBefore.remaining} remaining`,
+    };
+  }
+
+  // Cooldown lock: one measurement pull per 10 minutes, fail-closed if
+  // Redis is unavailable (a blind retry could double-spend 24 credits).
+  const redis = getRedis();
+  if (!redis) return { ...empty, quotaBefore, error: "Redis unavailable for cooldown lock" };
+  try {
+    const locked = await redis.set(X_MEASUREMENT_COOLDOWN_KEY, String(fetchedAt), {
+      nx: true,
+      ex: 600,
+    });
+    if (!locked) {
+      return { ...empty, quotaBefore, error: "cooldown: a measurement pull ran within 10 minutes" };
+    }
+  } catch {
+    return { ...empty, quotaBefore, error: "cooldown lock failed" };
+  }
+
+  const pulls: ExchangeMeasurementResult["pulls"] = {};
+  for (const sport of sports) {
+    try {
+      const { events } = await fetchSport(sport, apiKey, {
+        books: EXCHANGE_BOOKS,
+        regions: "us_ex",
+        markets: "h2h,spreads,totals",
+        daysFrom: "1",
+      });
+      pulls[sport] = events;
+    } catch (e) {
+      pulls[sport] = { error: e instanceof Error ? e.message : String(e) };
+    }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  await saveQuotaState();
+  const quotaAfter = await getQuotaState();
+  return { ok: true, fetchedAt, sports, quotaBefore, quotaAfter, pulls };
+}
