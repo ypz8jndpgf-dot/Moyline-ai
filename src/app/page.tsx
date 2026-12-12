@@ -135,7 +135,7 @@ export default async function Home() {
 
       <LongshotStrip />
 
-      <LeansStrip />
+      <LeansStrip showcaseGate />
 
       <FeaturedRecord />
 

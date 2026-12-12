@@ -9,8 +9,20 @@ import { getLeansEntries, leansTally } from "@/lib/leans";
  * Leans Ledger — deliberately separate from the main record, exactly
  * like the Longshot Ledger. Renders nothing until the first lean is
  * published or the first lean grades.
+ *
+ * Showcase gate (owner decision 2026-12-12): the HOMEPAGE instance
+ * passes `showcaseGate` and renders only while the tier clears the
+ * showcase floors — ≥15 decisions AND (win% ≥55% OR units > 0).
+ * At 10-11, −0.01u it failed both prongs and was pulled from the
+ * homepage until back above floor. The /picks instance (via
+ * MarketingPaywall) is ungated: the tier stays published there, in
+ * the brief, and at /api/leans regardless.
  */
-export default async function LeansStrip() {
+export default async function LeansStrip({
+  showcaseGate = false,
+}: {
+  showcaseGate?: boolean;
+} = {}) {
   let top: { game: string; play: string; price: string } | null = null;
   let count = 0;
   try {
@@ -37,6 +49,12 @@ export default async function LeansStrip() {
   const tally = leansTally(entries);
 
   if (!top && tally.played === 0) return null;
+
+  if (showcaseGate) {
+    const decisions = tally.wins + tally.losses;
+    const winPct = decisions > 0 ? tally.wins / decisions : 0;
+    if (decisions < 15 || (winPct < 0.55 && tally.units <= 0)) return null;
+  }
 
   return (
     <div className="mb-8 rounded-lg border border-gold/30 bg-black/40 px-4 py-4 sm:px-6">
