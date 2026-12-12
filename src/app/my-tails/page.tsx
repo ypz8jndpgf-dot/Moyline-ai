@@ -24,7 +24,7 @@ import ExportTailsCsv, { type TailCsvRow } from "./ExportTailsCsv";
 import ShareRecordButton from "./ShareRecordButton";
 import { recordShareParams, recordLabel } from "@/lib/record-share";
 import PickStatusBanner from "@/components/PickStatusBanner";
-import LiveScore from "@/app/picks/LiveScore";
+import LiveScore from "@/components/LiveScore";
 import StartsIn from "@/app/picks/StartsIn";
 
 export const dynamic = "force-dynamic";

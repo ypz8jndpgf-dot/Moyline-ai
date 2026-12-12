@@ -39,6 +39,7 @@ const SCORE_PATH: Record<string, string> = {
   NBA: "basketball/nba",
   NHL: "hockey/nhl",
   CFB: "football/college-football",
+  NCAAB: "basketball/mens-college-basketball",
   WNBA: "basketball/wnba",
   MLB: "baseball/mlb",
   MLS: "soccer/usa.1",
@@ -139,7 +140,13 @@ export async function getLiveScores(): Promise<LiveGame[]> {
   const sports = new Set<string>(["NFL", "NBA", "NHL", "CFB", "WNBA"]);
   const feed = await getPicksFeed();
   if (feed) {
-    for (const p of [...(feed.picks || []), ...(feed.props || [])]) {
+    // Leans ride along (#108): their games' sports join the scan so the
+    // Leans block gets the same live/final treatment as grid picks.
+    const leanGames = [
+      ...(feed.leans || []),
+      ...(feed.bestLean ? [feed.bestLean] : []),
+    ];
+    for (const p of [...(feed.picks || []), ...(feed.props || []), ...leanGames]) {
       const s = sportFromGame(p.game);
       if (SCORE_PATH[s]) sports.add(s);
     }
@@ -152,8 +159,11 @@ export async function getLiveScores(): Promise<LiveGame[]> {
   const games: LiveGame[] = [];
   await Promise.all(
     [...sports].map(async (sport) => {
+      // NCAAB's default scoreboard is a featured subset; groups=50 is
+      // all of Division I, so a mid-major lean's game is actually there.
+      const extra = sport === "NCAAB" ? "&groups=50&limit=1000" : "";
       const d = await fetchJson(
-        `https://site.api.espn.com/apis/site/v2/sports/${SCORE_PATH[sport]}/scoreboard?dates=${dateET}`
+        `https://site.api.espn.com/apis/site/v2/sports/${SCORE_PATH[sport]}/scoreboard?dates=${dateET}${extra}`
       );
       for (const ev of d?.events || []) {
         const comp = ev?.competitions?.[0];
@@ -189,6 +199,9 @@ export async function getLiveScores(): Promise<LiveGame[]> {
     const propPicks: FeedPick[] = [
       ...(feed?.props || []),
       ...(feed?.picks || []).filter((p) => p.market === "prop"),
+      // Prop leans settle the same way (#108); non-prop leans simply
+      // fail parseProp and get no result, exactly like grid MLs do.
+      ...((feed?.leans || []) as FeedPick[]),
     ];
     if (propPicks.length > 0) {
       await Promise.all(

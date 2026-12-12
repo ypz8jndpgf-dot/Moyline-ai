@@ -14,7 +14,7 @@ import ShareButton from "./ShareButton";
 import CopyCardButton from "./CopyCardButton";
 import CalendarButton from "./CalendarButton";
 import { bookSportsbookUrl } from "@/lib/book-links";
-import LiveScore from "./LiveScore";
+import LiveScore from "@/components/LiveScore";
 import StartsIn from "./StartsIn";
 import PropHitRate from "./PropHitRate";
 import LineAlertButton from "@/components/LineAlertButton";
@@ -1405,6 +1405,10 @@ export default async function PicksPage({
                       <span className="text-muted"> · 🕐 starts {lean.starts}</span>
                     ) : null}
                   </p>
+                  {/* Live score + Won/Lost marker (#108): same display-only
+                      treatment grid picks get; the Leans Ledger grade from
+                      the morning grader stays authoritative. */}
+                  <LiveScore game={lean.game} play={lean.play} />
                   {leanMovedNotes[i] && (
                     <p className="text-xs mb-2">
                       <span className="inline-block bg-red-500/10 text-red-200/80 px-2 py-0.5 rounded">
@@ -1438,7 +1442,9 @@ export default async function PicksPage({
               <p className="mt-3 text-[11px] text-muted">
                 The day&apos;s strongest sub-bar leans — none of them cleared
                 the bar for the card, so they&apos;re not picks. They grade
-                in their own Leans record, never in the main record.
+                in their own Leans record, never in the main record. Live
+                scores and Won/Lost markers are display only — the official
+                grade lands with the morning grader.
               </p>
               {leansRecord.played > 0 && (
                 <p className="mt-2 text-xs text-muted">

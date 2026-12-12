@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getPicksFeed } from "@/lib/picks";
 import { getLeansEntries, leansTally } from "@/lib/leans";
+import LiveScore from "@/components/LiveScore";
 
 /**
  * Leans strip (2026-12-06, epoch E11): today's top lean plus the
@@ -74,18 +75,27 @@ export default async function LeansStrip({
         )}
       </div>
       {top ? (
-        <p className="mt-2 text-sm sm:text-base">
-          <span className="text-muted">Today&apos;s Best Lean:</span>{" "}
-          <strong>{top.play}</strong>{" "}
-          <span className="text-gold font-bold">{top.price}</span>{" "}
-          <span className="text-muted">— {top.game}</span>
-          {count > 1 && (
-            <span className="text-muted">
-              {" "}
-              · +{count - 1} more lean{count > 2 ? "s" : ""} on the card
-            </span>
-          )}
-        </p>
+        <>
+          <p className="mt-2 text-sm sm:text-base">
+            <span className="text-muted">Today&apos;s Best Lean:</span>{" "}
+            <strong>{top.play}</strong>{" "}
+            <span className="text-gold font-bold">{top.price}</span>{" "}
+            <span className="text-muted">— {top.game}</span>
+            {count > 1 && (
+              <span className="text-muted">
+                {" "}
+                · +{count - 1} more lean{count > 2 ? "s" : ""} on the card
+              </span>
+            )}
+          </p>
+          {/* Live score + Won/Lost marker (#108), display only — the
+              morning grader's Leans Ledger grade stays authoritative.
+              /api/live-scores is member-gated, so signed-out visitors
+              simply see no scoreline here. */}
+          <div className="mt-1">
+            <LiveScore game={top.game} play={top.play} />
+          </div>
+        </>
       ) : (
         <p className="mt-2 text-sm text-muted">
           No leans today — nothing even leaned hard enough to publish.
