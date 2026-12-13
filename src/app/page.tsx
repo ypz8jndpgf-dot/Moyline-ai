@@ -133,7 +133,7 @@ export default async function Home() {
 
       <FeaturedPlays />
 
-      <LongshotStrip />
+      <LongshotStrip showcaseGate />
 
       <LeansStrip showcaseGate />
 

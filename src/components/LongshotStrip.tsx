@@ -7,8 +7,22 @@ import { getLongshotEntries, longshotTally } from "@/lib/longshot";
  * flat 1u. The ledger is deliberately separate from the main record:
  * these are labeled lottery tickets, and their numbers never mix with
  * the card's. Renders nothing until the first longshot is published.
+ *
+ * Showcase gate (owner decision 2026-12-13): the HOMEPAGE instance
+ * passes `showcaseGate` and renders only while the ledger is above
+ * floor — at least 1 win AND units > −2. At 0-7, −7.00u it was
+ * pulled from the homepage until it earns its way back (first win
+ * or units above −2 auto-returns it; no code change needed). The
+ * /picks instance (via MarketingPaywall) is ungated: the tier stays
+ * published there, in the brief, and in the public ledger regardless.
+ * Kill line: at n=20 graded, ROI ≤ −25% → propose tearing the
+ * feature down to the owner (see challenger-registry/backlog).
  */
-export default async function LongshotStrip() {
+export default async function LongshotStrip({
+  showcaseGate = false,
+}: {
+  showcaseGate?: boolean;
+} = {}) {
   let today: { game: string; play: string; price: string } | null = null;
   try {
     const feed = await getPicksFeed();
@@ -27,6 +41,8 @@ export default async function LongshotStrip() {
   const tally = longshotTally(entries);
 
   if (!today && tally.played === 0) return null;
+
+  if (showcaseGate && (tally.wins < 1 || tally.units <= -2)) return null;
 
   return (
     <div className="mb-8 rounded-lg border border-gold/30 bg-black/40 px-4 py-4 sm:px-6">
