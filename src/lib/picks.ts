@@ -103,6 +103,9 @@ export type PicksFeed = {
     play: string;
     price: string;
     reasoning?: string;
+    /** Start time, e.g. "7:07pm ET" (optimization #110). Optional —
+     *  feeds published before #110 lack it and render without. */
+    starts?: string;
   } | null;
   /** Best Lean of the Day (2026-12-01, optimization #99): the day's
    *  strongest sub-bar play, labeled on /picks as a lean that did NOT

@@ -94,7 +94,7 @@ type PicksFeed = {
    *  see mergePasses. Display-only: never graded, never paper-traded. */
   passes?: Pass[];
   /** Longshot of the Day: one +300-or-longer play, public Longshot Ledger. */
-  longshot?: { game: string; play: string; price: string; reasoning?: string } | null;
+  longshot?: { game: string; play: string; price: string; reasoning?: string; starts?: string } | null;
   /** Best Lean of the Day (2026-12-01): labeled sub-bar lean — display-only,
    *  never a grid pick, never paper-traded, never in the record. */
   bestLean?: { game: string; play: string; price: string; reasoning?: string; starts?: string } | null;

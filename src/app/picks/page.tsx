@@ -1343,13 +1343,41 @@ export default async function PicksPage({
                     {feed.longshot.play}{" "}
                     <span className="text-gold">{feed.longshot.price}</span>
                   </p>
-                  <p className="text-sm text-paper mb-2">{feed.longshot.game}</p>
+                  <p className="text-sm text-paper mb-2">
+                    {feed.longshot.game}
+                    {feed.longshot.starts ? (
+                      <span className="text-muted"> · 🕐 starts {feed.longshot.starts}</span>
+                    ) : null}
+                  </p>
+                  {/* Live score + Won/Lost marker (#110): same display-only
+                      treatment grid picks and leans get; the Longshot Ledger
+                      grade from the morning grader stays authoritative. */}
+                  <LiveScore game={feed.longshot.game} play={feed.longshot.play} />
                   {feed.longshot.reasoning && (
                     <p className="text-sm text-muted">{feed.longshot.reasoning}</p>
                   )}
                   <p className="mt-2 text-[11px] text-muted">
                     High variance by design — tracked in the Longshot Ledger, never in the main record.
                   </p>
+                  {(() => {
+                    // "Open at your book" (#110): same link grid/props/leans
+                    // carry, aimed at the book in the price's "(Book)".
+                    const book =
+                      feed.longshot.price?.match(/\(([^)]+)\)\s*$/)?.[1] ?? null;
+                    const url = book ? bookSportsbookUrl(book) : null;
+                    return url && book ? (
+                      <p className="mt-2">
+                        <a
+                          href={url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs font-bold px-3 py-1.5 rounded-full border border-line text-muted hover:border-gold hover:text-gold transition-colors"
+                        >
+                          Open at {book} →
+                        </a>
+                      </p>
+                    ) : null;
+                  })()}
                   <div className="mt-3">
                     <ShareButton
                       game={feed.longshot.game}
