@@ -54,7 +54,21 @@ export default async function LeansStrip({
   if (showcaseGate) {
     const decisions = tally.wins + tally.losses;
     const winPct = decisions > 0 ? tally.wins / decisions : 0;
-    if (decisions < 15 || (winPct < 0.55 && tally.units <= 0)) return null;
+    if (decisions < 15 || (winPct < 0.55 && tally.units <= 0)) {
+      // Below floor (#111, 2026-12-15): muted transparency line instead
+      // of vanishing silently — same honesty as the floor itself.
+      return (
+        <p className="mb-8 text-xs text-muted">
+          📌 Leans ledger: {tally.wins}-{tally.losses}
+          {tally.pushes > 0 ? `-${tally.pushes}` : ""},{" "}
+          {tally.units >= 0 ? "+" : ""}
+          {tally.units.toFixed(2)}u — below showcase floor ·{" "}
+          <Link href="/track-record#leans" className="underline hover:text-gold">
+            full record →
+          </Link>
+        </p>
+      );
+    }
   }
 
   return (

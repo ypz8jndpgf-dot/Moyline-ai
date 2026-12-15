@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getPicksFeed } from "@/lib/picks";
 import { getLongshotEntries, longshotTally } from "@/lib/longshot";
 
@@ -42,7 +43,21 @@ export default async function LongshotStrip({
 
   if (!today && tally.played === 0) return null;
 
-  if (showcaseGate && (tally.wins < 1 || tally.units <= -2)) return null;
+  if (showcaseGate && (tally.wins < 1 || tally.units <= -2)) {
+    // Below floor (#111, 2026-12-15): muted transparency line instead
+    // of vanishing silently — same honesty as the floor itself.
+    return (
+      <p className="mb-8 text-xs text-muted">
+        🎯 Longshot ledger: {tally.wins}-{tally.losses}
+        {tally.pushes > 0 ? `-${tally.pushes}` : ""},{" "}
+        {tally.units >= 0 ? "+" : ""}
+        {tally.units.toFixed(2)}u — below showcase floor ·{" "}
+        <Link href="/track-record" className="underline hover:text-gold">
+          full record →
+        </Link>
+      </p>
+    );
+  }
 
   return (
     <div className="mb-8 rounded-lg border border-gold/30 bg-black/40 px-4 py-4 sm:px-6">
