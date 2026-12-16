@@ -109,7 +109,20 @@ export default async function FeaturedRecord() {
           ))}
         </div>
 
-        <p className="text-[11px] text-muted mt-5 text-center">
+        {stories.length > 0 && (
+          <p className="text-[11px] text-muted mt-5 text-center">
+            Story stats: the {stories.length === 2 ? "two best segments" : "best segment"}{" "}
+            clearing our sample and performance floors, re-picked daily — every
+            segment, good or bad, is on the{" "}
+            <Link
+              href="/track-record"
+              className="text-gold hover:text-goldsoft transition-colors"
+            >
+              full record →
+            </Link>
+          </p>
+        )}
+        <p className="text-[11px] text-muted mt-2 text-center">
           No cherry-picking, no deleted picks — the track record is the product.
         </p>
       </div>
