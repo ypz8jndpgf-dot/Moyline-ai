@@ -14,6 +14,42 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    date: "2026-12-17",
+    title: "A sleeker daily brief",
+    blurb:
+      "The brief got a redesign: a today-at-a-glance card up top, one clean card per play, and color-coded sections — readable at a glance on your phone.",
+  },
+  {
+    date: "2026-12-16",
+    title: "How THE RECORD's story stats are picked",
+    blurb:
+      "The homepage now says it plainly: the two story stats beside the all-time record are the best segments clearing our sample and performance floors, re-picked daily — every segment, good or bad, stays on the full record.",
+  },
+  {
+    date: "2026-12-15",
+    title: "Below-floor tiers say so",
+    blurb:
+      "When the Leans or Longshot tier falls below its homepage showcase floor, it no longer vanishes silently — a muted line shows its ledger and links to the full record. Still published daily, still graded.",
+  },
+  {
+    date: "2026-12-14",
+    title: "Longshot card: start time, live score, open at book",
+    blurb:
+      "The Longshot of the Day now shows when it locks, a live score with Won / Lost once final, and an \"Open at book\" link — same treatment as card picks.",
+  },
+  {
+    date: "2026-12-12",
+    title: "Live scores on the Leans",
+    blurb:
+      "Each lean shows a live scoreline and a Won / Lost marker once final, so you can see how it settled the night it plays — the grader's verdict lands in the ledger next morning.",
+  },
+  {
+    date: "2026-12-07",
+    title: "📌 The Leans",
+    blurb:
+      "A new tier under the grid: up to three ranked leans a day — the strongest researched plays that didn't clear the card's bar, labeled as exactly that. Graded in their own public ledger, kept out of the main record.",
+  },
+  {
     date: "2026-11-19",
     title: "\"Your book only\" — now on the Props tab",
     blurb:
