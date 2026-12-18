@@ -28,7 +28,10 @@ export default function RecordResetNotice({
         (Oct 16–Dec 31, 2026) is archived here permanently — every pick,
         losers included, nothing deleted or rewritten. Dec 31 games are
         graded into 2026 before the flip, so the archived year is
-        complete. Our internal research shadows keep accruing across the
+        complete. The Leans ledger, the Longshot ledger, and the paper
+        bankroll archive with it and start fresh in 2027 — their 2026
+        results stay in the archive too. Our internal research shadows
+        keep accruing across the
         boundary — the evidence program does not reset.
       </p>
       {variant === "homepage" && (
