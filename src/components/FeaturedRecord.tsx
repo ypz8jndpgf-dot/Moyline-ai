@@ -1,4 +1,5 @@
 import Link from "next/link";
+import RecordResetNotice from "@/components/RecordResetNotice";
 import {
   getFeaturedMetrics,
   formatPct,
@@ -125,6 +126,9 @@ export default async function FeaturedRecord() {
         <p className="text-[11px] text-muted mt-2 text-center">
           No cherry-picking, no deleted picks — the track record is the product.
         </p>
+        <div className="mt-5">
+          <RecordResetNotice variant="homepage" />
+        </div>
       </div>
     </section>
   );

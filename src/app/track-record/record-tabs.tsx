@@ -6,6 +6,7 @@ import type { DaySummary, RecordAnalytics, SegmentRow } from "@/lib/records";
 import type { ClvMovement } from "@/lib/clv";
 import type { CalibrationData } from "@/lib/calibration";
 import type { LeansEntry, LeansTally } from "@/lib/leans";
+import RecordResetNotice from "@/components/RecordResetNotice";
 
 /** Leans Ledger row as prepared server-side (units already resolved). */
 export type LeansRow = LeansEntry & { units: number };
@@ -800,6 +801,10 @@ export default function RecordTabs({
       <p className="text-muted text-sm mb-6">
         Every pick verified against final scores · identical picks across editions counted once
       </p>
+
+      <div className="mb-8 max-w-3xl">
+        <RecordResetNotice variant="record" />
+      </div>
 
       <div className="inline-flex rounded-full border border-line bg-white/[0.03] p-1 mb-8">
         {(

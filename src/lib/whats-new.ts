@@ -14,6 +14,12 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    date: "2026-12-18",
+    title: "Jan 1, 2027: a new record epoch — announced in advance",
+    blurb:
+      "2026 was our learning year, and the system changed underneath its record. On Jan 1, 2027, grading starts over for the current system — and the full 2026 record (Oct 16–Dec 31, 2026) stays archived here permanently, every pick, losers included. Nothing is deleted: Dec 31 games grade into 2026 before the flip, and our internal research shadows keep accruing across the boundary. We're saying it now, before it happens, so the flip is a kept promise — not a surprise.",
+  },
+  {
     date: "2026-12-17",
     title: "A sleeker daily brief",
     blurb:
