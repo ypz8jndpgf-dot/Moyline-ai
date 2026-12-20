@@ -1,4 +1,5 @@
 import Link from "next/link";
+import RecordResetNotice from "@/components/RecordResetNotice";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +19,7 @@ const STEPS: {
     n: "1",
     title: "Find",
     when: "7:00am ET — the card lands",
-    body: "Start with Today's Picks: every play on the card is stamped with two numbers — its model win% and its edge. The win% is the probability our fair price gives the play of cashing, calibrated against our own graded record (the Model calibration table on the Record page), so the number shown is what picks at that level have actually done — and it refits as the record grows; the edge is how far the book's price sits from that fair price, in cents (+35¢ edge means the book is offering 35¢ better than fair). Best price and book are named on every play, and the ★ is the day's single strongest edge. Second-tier leans with a real edge live on the Undercard — same grading, lower bar. Later editions (11am / 3pm weekends, 6pm daily) only add new games; the 7am card is the anchor.",
+    body: "Start with Today's Picks: every play on the card is stamped with two numbers — its model win% and its edge. The win% is the probability our fair price gives the play of cashing, calibrated against our own graded record (the Model calibration table on the Record page), so the number shown is what picks at that level have actually done — and it refits as the record grows; the edge is how far the book's price sits from that fair price, in cents (+35¢ edge means the book is offering 35¢ better than fair). Best price and book are named on every play, and the ★ is the day's single strongest edge. Later editions (11am / 3pm weekends, 6pm daily) check for new games and material line moves; the 7am card is the anchor, and a later move never lowers the bar.",
     link: { href: "/picks", label: "Today's Picks" },
   },
   {
@@ -77,6 +78,20 @@ export default function GuidePage() {
             </p>
           </div>
         ))}
+      </div>
+
+      <div className="mt-8 card p-5 sm:p-6">
+        <h2 className="font-display text-2xl mb-3">Three tiers, three ledgers</h2>
+        <div className="space-y-3 text-sm text-muted leading-relaxed">
+          <p><span className="text-paper font-bold">The card</span> is the official record: only plays that clear the full bar. If nothing clears it, the card is empty — that is discipline, not a missing edition. We would rather publish no pick than loosen the gate to fill a grid.</p>
+          <p><span className="text-paper font-bold">Leans</span> are the strongest plays that fell short of the card bar, ranked with the best lean first. They are graded publicly in their own ledger, with units, and never counted in the main record. Treat them as below-bar research, not card picks at a discount.</p>
+          <p><span className="text-paper font-bold">The Longshot</span> is one longer-priced play (+300 or longer) with a genuine driver, when one exists — never forced. It also lives in its own public ledger, outside the main record, so a swing cannot flatter or sink the card numbers.</p>
+          <p>Every tier is graded the next morning at its published price. Separate ledgers keep each claim honest: the card record means card picks only.</p>
+        </div>
+      </div>
+
+      <div className="mt-8">
+        <RecordResetNotice variant="record" />
       </div>
 
       <div className="mt-8 rounded border border-gold/40 bg-gradient-to-b from-gold/10 to-transparent p-6">
