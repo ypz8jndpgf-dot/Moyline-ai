@@ -31,6 +31,56 @@ function tally(list: TrackPick[]) {
   return { w, l, p, pending, decided, pct };
 }
 
+/**
+ * Aggregate beat-the-close tally (#115) from each graded pick's persisted
+ * `clv` verdict — the same prefix classifier the grader uses
+ * (grade_tracker.py clv_class): "Win"/"CLV-Win (+x)" beat the close,
+ * "Loss"/"CLV-Loss (-x)" lost to it, "CLV-Flat (0)" matched it, anything
+ * else ("N/A", missing) has no closing line. Losses and flats stay in
+ * the denominator — the per-pick ⚡ badge only ever shows the wins, so
+ * this line is where the full CLV story ties out.
+ */
+function clvTally(list: TrackPick[]) {
+  let win = 0;
+  let loss = 0;
+  let flat = 0;
+  let na = 0;
+  for (const p of list) {
+    if (p.result === "Pending") continue;
+    const s = (p.clv || "").trim();
+    if (s === "Win" || s.startsWith("CLV-Win")) win++;
+    else if (s === "Loss" || s.startsWith("CLV-Loss")) loss++;
+    else if (s.startsWith("CLV-Flat")) flat++;
+    else na++;
+  }
+  const graded = win + loss + flat;
+  const pct = graded > 0 ? ((win / graded) * 100).toFixed(1) : null;
+  return { win, loss, flat, na, graded, pct };
+}
+
+function BeatCloseLine({ picks }: { picks: TrackPick[] }) {
+  const c = clvTally(picks);
+  if (c.graded === 0) {
+    return (
+      <p className="text-sm text-muted mb-6 max-w-2xl">
+        ⚡ Beat the close: no closing-line verdicts recorded on graded picks
+        yet — CLV wins, losses and flats will all count here once they are.
+      </p>
+    );
+  }
+  return (
+    <p className="text-sm text-muted mb-6 max-w-2xl">
+      ⚡ Beat the close on{" "}
+      <span className="font-bold text-white">
+        {c.win} of {c.graded}
+      </span>{" "}
+      graded picks with a closing line ({c.pct}%) — {c.loss} CLV losses and{" "}
+      {c.flat} flat counted, not hidden
+      {c.na > 0 && <> · {c.na} graded picks have no closing line (N/A)</>}.
+    </p>
+  );
+}
+
 function ResultBadge({ result }: { result: TrackPick["result"] }) {
   const styles: Record<string, string> = {
     Win: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
@@ -851,11 +901,12 @@ export default function RecordTabs({
         </span>
         {t.pct !== null && <span className="text-gold font-display text-2xl">{t.pct}%</span>}
       </div>
-      <p className="text-xs text-muted mb-6">
+      <p className="text-xs text-muted mb-2">
         {tab === "all"
           ? `All-time record since ${rec.startDate}`
           : "Picks under the optimized selection rules"}
       </p>
+      <BeatCloseLine picks={shown} />
 
       <UnitsBand analytics={analytics} />
       <TrajectoryChart analytics={analytics} />
