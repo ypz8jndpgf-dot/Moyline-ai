@@ -10,8 +10,20 @@ export default async function RecentResults() {
   const clv = await clvMovementsForPicks(graded);
 
   const { w, l, p } = rec.totals;
-  // Hide when below .500 — returns automatically when back above
-  if (w + l > 0 && w / (w + l) < 0.5) return null;
+  // Below .500 the showcase block hides (#117, 2026-12-21) — but say so
+  // with a muted line instead of vanishing silently, same as #111.
+  if (w + l > 0 && w / (w + l) < 0.5) {
+    return (
+      <p className="mb-8 text-xs text-muted">
+        Recent results: {w}-{l}
+        {p > 0 ? `-${p}` : ""} · below showcase floor — every graded pick
+        on the{" "}
+        <a href="/track-record" className="underline hover:text-gold">
+          full record →
+        </a>
+      </p>
+    );
+  }
 
   const pct = w + l > 0 ? ((w / (w + l)) * 100).toFixed(1) : null;
 
