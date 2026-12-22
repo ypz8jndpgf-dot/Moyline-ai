@@ -90,6 +90,14 @@ export default function GuidePage() {
         </div>
       </div>
 
+      <div className="mt-8 card p-5 sm:p-6">
+        <h2 className="font-display text-2xl mb-3">What “beat the close” means</h2>
+        <div className="space-y-3 text-sm text-muted leading-relaxed">
+          <p>Beating the close means the price we published beat the market&apos;s final price before the game started — the process grade pros trust most, because it measures the price you got, not just whether the pick won. A pick can lose and still have beaten the close; a pick can win at a bad price and not have.</p>
+          <p>The ⚡ line at the top of <Link href="/track-record" className="text-gold font-bold hover:underline">the Record</Link> counts every graded pick with a closing line — CLV wins, losses and flats all in the denominator, nothing hidden. If that number is below half, it stays printed anyway: a process grade you only publish when it flatters you isn&apos;t a grade at all.</p>
+        </div>
+      </div>
+
       <div className="mt-8">
         <RecordResetNotice variant="record" />
       </div>

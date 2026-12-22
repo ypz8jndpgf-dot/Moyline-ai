@@ -60,11 +60,23 @@ function clvTally(list: TrackPick[]) {
 
 function BeatCloseLine({ picks }: { picks: TrackPick[] }) {
   const c = clvTally(picks);
+  const explainer = (
+    <span className="block text-xs mt-1">
+      Beating the close means the price we published beat the market&apos;s
+      final price before the game started — the process grade pros trust
+      most, because it measures the price you got, not just whether the
+      pick won.
+      {c.pct !== null && parseFloat(c.pct) < 50
+        ? " Ours is below half so far, which is exactly why it's printed."
+        : ""}
+    </span>
+  );
   if (c.graded === 0) {
     return (
       <p className="text-sm text-muted mb-6 max-w-2xl">
         ⚡ Beat the close: no closing-line verdicts recorded on graded picks
         yet — CLV wins, losses and flats will all count here once they are.
+        {explainer}
       </p>
     );
   }
@@ -77,6 +89,7 @@ function BeatCloseLine({ picks }: { picks: TrackPick[] }) {
       graded picks with a closing line ({c.pct}%) — {c.loss} CLV losses and{" "}
       {c.flat} flat counted, not hidden
       {c.na > 0 && <> · {c.na} graded picks have no closing line (N/A)</>}.
+      {explainer}
     </p>
   );
 }
