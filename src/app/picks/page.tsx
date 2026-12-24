@@ -833,6 +833,11 @@ export default async function PicksPage({
   // cleanly without the block.
   const cardCopyText = [
     `MoyLine AI — ${cardDate}`,
+    ...(rankedPicks.length === 0 && todaysLeans[0]
+      ? [
+          `⭐ Play of the Day (Best Lean): ${todaysLeans[0].game} · ${todaysLeans[0].play} ${todaysLeans[0].price} — lean-tier, graded in Leans only, never the main record`,
+        ]
+      : []),
     ...rankedPicks.map(({ p }) => {
       const badge = pickWinEdge(p);
       return `${p.star ? "★ " : ""}${p.game} · ${p.play}${p.price ? ` ${p.price}` : ""}${badge ? ` (${badge})` : ""}`;
@@ -980,12 +985,52 @@ export default async function PicksPage({
         // zero grid picks — the slate was researched and nothing cleared
         // the gates. Say that plainly instead of "being prepared", and
         // let the sections below (props, passes, Top 3) still render.
-        <div className="card p-8 text-center">
-          <p className="text-lg mb-2">No plays cleared the gates today.</p>
-          <p className="text-sm text-muted">
-            The full slate was researched — the card is empty because no play
-            carried both a quantified edge and a confirmed driver, not because
-            it wasn&apos;t posted. The card is never padded; what was
+        <div className="space-y-4">
+          {todaysLeans[0] ? (
+            <div className="card p-6 border-gold/50">
+              <p className="text-xs font-bold uppercase tracking-widest text-gold mb-2">
+                ⭐ Play of the Day (Best Lean)
+              </p>
+              <p className="text-2xl font-bold text-goldsoft">
+                {todaysLeans[0].play}{" "}
+                <span className="text-gold">{todaysLeans[0].price}</span>
+              </p>
+              <p className="text-sm text-paper mt-1">
+                {todaysLeans[0].game}
+                {todaysLeans[0].starts ? (
+                  <span className="text-muted"> · 🕐 starts {todaysLeans[0].starts}</span>
+                ) : null}
+              </p>
+              <LiveScore game={todaysLeans[0].game} play={todaysLeans[0].play} />
+              {leanMovedNotes[0] && (
+                <p className="text-xs mt-2">
+                  <span className="inline-block bg-red-500/10 text-red-200/80 px-2 py-0.5 rounded">
+                    ⚠ {leanMovedNotes[0]}
+                  </span>
+                </p>
+              )}
+              {todaysLeans[0].reasoning && (
+                <p className="text-sm text-muted mt-2">{todaysLeans[0].reasoning}</p>
+              )}
+              <p className="text-[11px] text-muted mt-3">
+                No grid play cleared the gates today, so the Best Lean headlines
+                as the day&apos;s play — still lean-tier, graded in the Leans
+                record only, never the main record, paper book, or bet queue.
+              </p>
+            </div>
+          ) : (
+            <div className="card p-8 text-center">
+              <p className="text-lg mb-2">No play today.</p>
+              <p className="text-sm text-muted">
+                No grid play cleared the gates and no researched lean qualified
+                — nothing is invented to fill the day.
+              </p>
+            </div>
+          )}
+          <p className="text-sm text-muted border border-line rounded-xl px-4 py-3">
+            <span className="text-gold font-bold">Empty grid, by design.</span>{" "}
+            The full slate was researched — no play carried both a quantified
+            edge and a confirmed driver. The card is never padded; what was
             considered is listed below.
           </p>
         </div>
@@ -1423,7 +1468,9 @@ export default async function PicksPage({
                     <span className="text-gold">{lean.price}</span>
                     {i === 0 && (
                       <span className="ml-2 align-middle rounded bg-gold/20 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-gold">
-                        Best Lean
+                        {feed.picks.length === 0
+                          ? "⭐ Play of the Day"
+                          : "Best Lean"}
                       </span>
                     )}
                   </p>

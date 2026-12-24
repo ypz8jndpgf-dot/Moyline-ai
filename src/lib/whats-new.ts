@@ -14,6 +14,12 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    date: "2026-12-24",
+    title: "⭐ Play of the Day on empty-grid days",
+    blurb:
+      "At least one play a day: when no grid play clears the gates, the Best Lean headlines the card as Play of the Day — still labeled lean-tier and graded in the Leans record only, never the main record.",
+  },
+  {
     date: "2026-12-18",
     title: "Jan 1, 2027: a new record epoch — announced in advance",
     blurb:

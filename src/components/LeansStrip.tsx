@@ -26,6 +26,7 @@ export default async function LeansStrip({
 } = {}) {
   let top: { game: string; play: string; price: string } | null = null;
   let count = 0;
+  let emptyGrid = false;
   try {
     const feed = await getPicksFeed();
     const leans =
@@ -35,6 +36,7 @@ export default async function LeansStrip({
           ? [feed.bestLean]
           : [];
     count = leans.length;
+    emptyGrid = (feed?.picks?.length ?? 0) === 0;
     if (leans[0]) {
       top = {
         game: leans[0].game,
@@ -91,7 +93,11 @@ export default async function LeansStrip({
       {top ? (
         <>
           <p className="mt-2 text-sm sm:text-base">
-            <span className="text-muted">Today&apos;s Best Lean:</span>{" "}
+            <span className="text-muted">
+              {emptyGrid
+                ? "⭐ Play of the Day (Best Lean):"
+                : "Today's Best Lean:"}
+            </span>{" "}
             <strong>{top.play}</strong>{" "}
             <span className="text-gold font-bold">{top.price}</span>{" "}
             <span className="text-muted">— {top.game}</span>
@@ -116,8 +122,9 @@ export default async function LeansStrip({
         </p>
       )}
       <p className="mt-1 text-[11px] text-muted">
-        Sub-bar leans, published under their own label and graded in their
-        own record — never counted in the main record.
+        {emptyGrid && top
+          ? "No grid play cleared the gates, so the Best Lean headlines — still lean-tier, graded in Leans only, never the main record."
+          : "Sub-bar leans, published under their own label and graded in their own record — never counted in the main record."}
       </p>
     </div>
   );
