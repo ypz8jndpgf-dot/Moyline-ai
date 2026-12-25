@@ -83,7 +83,7 @@ export default function GuidePage() {
       <div className="mt-8 card p-5 sm:p-6">
         <h2 className="font-display text-2xl mb-3">Three tiers, three ledgers</h2>
         <div className="space-y-3 text-sm text-muted leading-relaxed">
-          <p><span className="text-paper font-bold">The card</span> is the official record: only plays that clear the full bar. If nothing clears it, the card is empty — that is discipline, not a missing edition. We would rather publish no pick than loosen the gate to fill a grid.</p>
+          <p><span className="text-paper font-bold">The card</span> is the official record: only plays that clear the full bar. If nothing clears it, the card stays empty and the day headlines a ⭐ Play of the Day instead: the Best Lean, clearly labeled lean-tier and graded in the Leans ledger only — never in the main record. The gate never loosens to fill a grid.</p>
           <p><span className="text-paper font-bold">Leans</span> are the strongest plays that fell short of the card bar, ranked with the best lean first. They are graded publicly in their own ledger, with units, and never counted in the main record. Treat them as below-bar research, not card picks at a discount.</p>
           <p><span className="text-paper font-bold">The Longshot</span> is one longer-priced play (+300 or longer) with a genuine driver, when one exists — never forced. It also lives in its own public ledger, outside the main record, so a swing cannot flatter or sink the card numbers.</p>
           <p>Every tier is graded the next morning at its published price. Separate ledgers keep each claim honest: the card record means card picks only.</p>

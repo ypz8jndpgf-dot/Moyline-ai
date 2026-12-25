@@ -109,7 +109,8 @@ export default async function MarketingPaywall({
             </p>
             <p className="text-sm text-muted max-w-xl mx-auto">
               The full slate was researched and the card is empty rather
-              than padded — that discipline is the product. Free today,
+              than padded — that discipline is the product. The ⭐ Play of
+              the Day (Best Lean, lean-tier) headlines instead. Free today,
               no invite needed: the Leans and the Longshot of the Day.
             </p>
           </div>
