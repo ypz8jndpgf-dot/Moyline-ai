@@ -560,6 +560,19 @@ export default async function PicksPage({
         : [];
   const leansEntries = await getLeansEntries().catch(() => []);
   const leansRecord = leansTally(leansEntries);
+  // Yesterday's Leans (ledger order = ranked order; [0] was the Best
+  // Lean / Play of the Day on empty-grid days) for the Yesterday strip
+  // fallback below.
+  const yesterdayET = (() => {
+    const todayET = new Date().toLocaleDateString("en-CA", {
+      timeZone: "America/New_York",
+    });
+    const d = new Date(`${todayET}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - 1);
+    return d.toISOString().slice(0, 10);
+  })();
+  const yesterdayLeans = leansEntries.filter((e) => e.date === yesterdayET);
+  const yesterdayLeansTally = leansTally(yesterdayLeans);
 
   const editionSlots = feed?.editions || (feed?.slot ? [feed.slot] : []);
   const editions = editionSlots.map((s) => SLOT_LABEL[s] || s).join(" · ");
@@ -909,7 +922,7 @@ export default async function PicksPage({
       <PushPrompt />
       <IosInstallPrompt />
 
-      {yesterdayGlance && (
+      {yesterdayGlance ? (
         <p className="text-sm mb-3">
           <span className="text-muted">Yesterday:</span>{" "}
           <span className="font-bold">{formatRecord(yesterdayGlance.stat)}</span>
@@ -920,7 +933,26 @@ export default async function PicksPage({
             → full record
           </Link>
         </p>
-      )}
+      ) : yesterdayLeans.length > 0 ? (
+        <p className="text-sm mb-3">
+          <span className="text-muted">Yesterday: no grid play ·</span>{" "}
+          <span className="font-bold">
+            ⭐ Play of the Day (Best Lean): {yesterdayLeans[0].play}{" "}
+            {yesterdayLeans[0].price} — {yesterdayLeans[0].result}
+          </span>{" "}
+          <span className="text-muted">
+            · Leans {yesterdayLeansTally.wins}-{yesterdayLeansTally.losses}
+            {yesterdayLeansTally.pushes > 0
+              ? `-${yesterdayLeansTally.pushes}`
+              : ""}{" "}
+            · {formatUnits(yesterdayLeansTally.units)} · lean-tier, off the
+            main record
+          </span>{" "}
+          <Link href="/track-record#leans" className="underline hover:text-gold">
+            → Leans ledger
+          </Link>
+        </p>
+      ) : null}
 
       <details className="mb-6">
         <summary className="text-xs text-muted cursor-pointer hover:text-gold">
