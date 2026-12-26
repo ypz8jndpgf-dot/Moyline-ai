@@ -115,7 +115,7 @@ export default async function PricingPage() {
       </div>
       <p className="text-[11px] text-muted mt-6">
         At launch: day and week passes are one-time payments; monthly is a
-        subscription you can cancel anytime. Until then, today&apos;s Leans
+        subscription you can cancel anytime before renewal. All sales final except our failure — see <a href="/refunds" className="underline">Refund Policy</a>. Until then, today&apos;s Leans
         and Longshot of the Day are free on the home page.
       </p>
     </div>

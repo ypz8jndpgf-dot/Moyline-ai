@@ -88,12 +88,12 @@ export default async function Home() {
           Algo recalibrated Oct 16 — {betsAnalyzed} bets analyzed
         </div>
         <h1 className="font-display text-4xl sm:text-6xl leading-tight">
-          EVERY BOOK. <span className="gold-text">EVERY LINE.</span>
+          MAJOR BOOKS. <span className="gold-text">EVERY LINE WE TRACK.</span>
           <br />
           ZERO MERCY.
         </h1>
         <p className="text-muted mt-3 max-w-2xl">
-          Data-driven picks across every major sport — every play graded and published,
+          Data-driven picks across major sports — every play graded and published,
           win or lose. Opening vs current lines side by side across DraftKings, FanDuel,
           BetMGM and Caesars, with steam alerts and best-price highlighting on every game.
         </p>

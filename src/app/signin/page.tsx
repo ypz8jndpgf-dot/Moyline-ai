@@ -50,11 +50,13 @@ export default function SignInPage() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="you@example.com"
+          aria-label="Email address"
           className="w-full bg-ink border border-line rounded-lg px-4 py-3 text-paper placeholder:text-muted focus:border-gold outline-none"
         />
         <button type="submit" disabled={loading} className="btn-gold w-full py-3 disabled:opacity-50">
           {loading ? "Sending…" : "Email me a sign-in link"}
         </button>
+        <p className="text-xs text-muted text-center">By continuing you agree to our <a href="/terms" className="underline">Terms</a> and <a href="/privacy" className="underline">Privacy Policy</a> and <a href="/refunds" className="underline">Refund Policy</a>. 21+ only; no outcome guaranteed.</p>
       </form>
     </div>
   );
