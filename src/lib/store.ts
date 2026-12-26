@@ -67,6 +67,53 @@ export interface TrackRecord {
 
 const TRACK_FILE = "track-record.json";
 
+/**
+ * Normalize track-record payloads written by different graders/tools.
+ * Redis may carry totals as {wins, losses, pushes, count} while the app
+ * expects {w, l, p}, and some picks arrive without an id — which made
+ * every CLV lookup share the `undefined` map key. Normalize once here so
+ * every surface (ticker, record, CLV badges) sees the same shape.
+ * Record data itself is never changed; ids are derived deterministically.
+ */
+function normalizeTrackRecord(raw: unknown): TrackRecord | null {
+  if (!raw || typeof raw !== "object") return null;
+  const rec = raw as Record<string, unknown>;
+  if (!Array.isArray(rec.picks)) return null;
+
+  const seenIds = new Map<string, number>();
+  const picks = (rec.picks as Record<string, unknown>[]).map((p) => {
+    const pick = { ...(p as unknown as TrackPick) };
+    if (!pick.id || typeof pick.id !== "string" || !pick.id.trim()) {
+      pick.id = [pick.date, pick.game, pick.play, pick.line]
+        .map((v) => String(v ?? "").trim())
+        .join("|");
+    }
+    // Exact duplicate rows would still collide; suffix repeats stably.
+    const n = (seenIds.get(pick.id) ?? 0) + 1;
+    seenIds.set(pick.id, n);
+    if (n > 1) pick.id = `${pick.id}#${n}`;
+    return pick;
+  });
+
+  const t = (rec.totals ?? {}) as Record<string, unknown>;
+  const num = (...vals: unknown[]): number | null => {
+    for (const v of vals) {
+      const n = typeof v === "number" ? v : typeof v === "string" ? Number(v) : NaN;
+      if (Number.isFinite(n)) return n;
+    }
+    return null;
+  };
+  const tally = (result: TrackPick["result"]) =>
+    picks.filter((p) => p.result === result).length;
+  const totals = {
+    w: num(t.w, t.wins) ?? tally("Win"),
+    l: num(t.l, t.losses) ?? tally("Loss"),
+    p: num(t.p, t.pushes) ?? tally("Push"),
+  };
+
+  return { ...(rec as unknown as TrackRecord), picks, totals };
+}
+
 export async function getTrackRecord(): Promise<TrackRecord> {
   const fallback: TrackRecord = {
     startDate: "2026-10-01",
@@ -81,13 +128,16 @@ export async function getTrackRecord(): Promise<TrackRecord> {
       const raw = await redis.get<string>(TRACK_REDIS_KEY);
       if (raw) {
         const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
-        if (parsed && Array.isArray(parsed.picks)) return parsed as TrackRecord;
+        const normalized = normalizeTrackRecord(parsed);
+        if (normalized) return normalized;
       }
     }
   } catch {
     // fall through to filesystem
   }
-  const seeded = await readJson<TrackRecord>(TRACK_FILE, fallback);
+  const seeded =
+    normalizeTrackRecord(await readJson<TrackRecord>(TRACK_FILE, fallback)) ??
+    fallback;
   // Backfill Redis from seed so future reads are fast and consistent.
   try {
     const redis = getRedis();

@@ -60,10 +60,8 @@ function dateMinusDays(dateStr: string, days: number): string {
 }
 
 /**
- * The most recent date carrying graded picks — the anchor for day-based
- * windows. Windows end on the last graded day, never on today ET, so a
- * day with no graded picks yet can't silently push the oldest day of
- * the window out (the Nov 17 audit tie-out failure).
+ * The most recent date carrying graded picks — used for the receipts
+ * "verified" stamp. Day-based windows roll to today ET instead.
  */
 function lastGradedDate(graded: TrackPick[]): string | null {
   let max: string | null = null;
@@ -125,12 +123,11 @@ export async function getShowcaseRecords(): Promise<ShowcaseRecords> {
   const showSinceRecal =
     sinceTotal >= 5 && sinceRecal.pct !== null && sinceRecal.pct >= 55;
 
-  // Last 7 days — the 7 calendar days ending on the last graded day,
-  // graded picks only.
-  const anchor = lastGradedDate(graded);
-  const last7 = anchor
-    ? tally(graded.filter((p) => p.date >= dateMinusDays(anchor, 6)))
-    : tally([]);
+  // Last 7 days — the 7 calendar days ending today ET, graded picks only.
+  const anchor = etDateString(0);
+  const last7 = tally(
+    graded.filter((p) => p.date >= dateMinusDays(anchor, 6) && p.date <= anchor)
+  );
   const showLast7 = last7.w + last7.l >= 5 && last7.pct !== null && last7.pct >= 50;
 
   return { allTime, stars, sinceRecal, last7, showStars, showSinceRecal, showLast7 };
@@ -571,20 +568,21 @@ export async function getFeaturedMetrics(): Promise<FeaturedMetrics> {
     sinceRecal.pct !== null &&
     sinceRecal.pct >= 55;
 
-  // Day windows end on the last graded day (see lastGradedDate), so
-  // "Last 30 days" is [lastGraded - 29d, lastGraded] and "Last 7 days"
-  // is [lastGraded - 6d, lastGraded] — never anchored on today ET.
-  const windowAnchor = lastGradedDate(graded);
-  const last30 = windowAnchor
-    ? tallyWithUnits(
-        graded.filter((p) => p.date >= dateMinusDays(windowAnchor, 29))
-      )
-    : tallyWithUnits([]);
-  const last7 = windowAnchor
-    ? tallyWithUnits(
-        graded.filter((p) => p.date >= dateMinusDays(windowAnchor, 6))
-      )
-    : tallyWithUnits([]);
+  // Day windows roll to today ET: "Last 30 days" is [today - 29d, today]
+  // and "Last 7 days" is [today - 6d, today]. Anchoring on the last
+  // graded day froze the window whenever grading lagged (showcase audit
+  // Dec 26, 2026: shown 6-6 vs rolling 6-5).
+  const windowAnchor = etDateString(0);
+  const last30 = tallyWithUnits(
+    graded.filter(
+      (p) => p.date >= dateMinusDays(windowAnchor, 29) && p.date <= windowAnchor
+    )
+  );
+  const last7 = tallyWithUnits(
+    graded.filter(
+      (p) => p.date >= dateMinusDays(windowAnchor, 6) && p.date <= windowAnchor
+    )
+  );
 
   const candidates: (FeaturedMetric & {
     sport?: string;
