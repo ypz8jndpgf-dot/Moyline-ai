@@ -207,16 +207,24 @@ export async function appendTrackPicks(
   picks: Omit<TrackPick, "id">[]
 ): Promise<{ added: number; skipped: number; totals: { w: number; l: number; p: number } }> {
   const rec = await getTrackRecord();
-  const seen = new Set(rec.picks.map(pickKey));
+  const byKey = new Map(rec.picks.map((p) => [pickKey(p), p]));
   let added = 0;
   let skipped = 0;
   for (const p of picks) {
     const key = pickKey(p);
-    if (seen.has(key)) {
+    const existing = byKey.get(key);
+    if (existing) {
+      // Duplicate: never double-count, but backfill fields the first POST
+      // omitted (e.g. clv — Dec 26-28, 2026 grader POSTs lacked it and the
+      // aggregate counted those CLV-losses as N/A). A later POST carrying
+      // the verdict heals the stored pick.
+      if (p.clv && !existing.clv) existing.clv = p.clv;
+      if (p.conf && !existing.conf) existing.conf = p.conf;
+      if (p.star && !existing.star) existing.star = p.star;
       skipped++;
       continue;
     }
-    seen.add(key);
+    byKey.set(key, p as TrackPick);
     rec.picks.push({
       ...p,
       game: cleanGameLabel(p.game),
