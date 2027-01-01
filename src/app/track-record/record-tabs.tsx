@@ -719,7 +719,7 @@ function fmtCalDate(iso: string | null): string {
  * generated from results-tracker.md by scripts/build-calibration.py.
  * Thin bands (n<30) are daggered and never headlined. The "We show"
  * column is the guarded 2-step fit (calibration.json `fit`, adopted
- * 2026-11-30, epoch E10) that
+ * 2026-11-30, epoch E10, pinned) that
  * src/lib/winprob.ts applies to model probabilities at display time.
  */
 function CalibrationSection({ cal }: { cal: CalibrationData }) {
@@ -728,17 +728,19 @@ function CalibrationSection({ cal }: { cal: CalibrationData }) {
     <div className="mb-8">
       <div className="flex items-center gap-2 mb-3">
         <span className="text-xs font-bold uppercase tracking-[0.3em] text-gold">
-          Model calibration
+          Model calibration — 2026 archive
         </span>
         <span className="text-[11px] text-muted">
-          when the model says it, does it happen?
+          2026 archive model evidence — when the model said it, did it happen?
         </span>
       </div>
       <div className="card p-5 max-w-2xl">
         <p className="text-xs text-muted leading-relaxed mb-4">
           Every pick is stamped with a model win% — the implied probability of the
-          fair price the brief published. Grouped by what the model claimed, here
-          is what the graded record shows:{" "}
+          fair price the brief published. This is the frozen 2026 archive
+          evidence behind the win% shown on today&apos;s picks (the 2027 record
+          grades separately above). Grouped by what the model claimed, here
+          is what the graded 2026 record shows:{" "}
           <span className="text-paper font-bold">
             n={cal.n} graded picks with a published price + edge,{" "}
             {fmtCalDate(cal.windowStart)} – {fmtCalDate(cal.windowEnd)}
@@ -785,8 +787,9 @@ function CalibrationSection({ cal }: { cal: CalibrationData }) {
           <span className="text-paper font-bold">What we show you:</span> the win%
           stamped on today&apos;s picks is the <span className="text-paper">We show</span>{" "}
           column, not the raw model number — a guarded 2-step fit maps each raw claim
-          to the fitted value from this table (fitted on n={cal.fit?.n ?? cal.n}{" "}
-          graded picks, refit as the record grows). The raw model numbers still
+          to the fitted value from this table (adopted Nov 30, 2026, fitted on
+          n={cal.fit?.n ?? cal.n} graded picks; the fit is pinned until a future
+          optimizer pass adopts a refit). The raw model numbers still
           drive our gates and grading; only the display is calibrated.
         </p>
         <p className="text-[11px] text-muted leading-relaxed mt-3">
@@ -1112,7 +1115,7 @@ export default function RecordTabs({
 
       <Featured picks={shown} />
       <SegmentTables analytics={analytics} archive={tab === "archive"} />
-      {tab !== "archive" && <CalibrationSection cal={calibration} />}
+      <CalibrationSection cal={calibration} />
       <PickTable picks={shown} clvByPick={clvByPick} />
       {tab === "archive" ? (
         <>

@@ -41,7 +41,11 @@ Defaults:
     parser   ~/workspace/sports-betting/parse_track_picks.py
     out      <repo>/src/lib/calibration.json
 
-Rerun after grading days accumulate; commit the regenerated JSON.
+Epoch freeze (Jan 1, 2027): this dataset is 2026-archive model
+evidence. Picks after 2026-12-31 are excluded so the archived table
+never silently absorbs 2027 results; lifting the cap is a deliberate
+future optimizer decision, like a refit. Rerun after grading days
+accumulate within the window; commit the regenerated JSON.
 """
 import importlib.util
 import json
@@ -79,6 +83,12 @@ def implied_pct(american: int) -> float:
 FIT_BREAK = 61.8
 LOW_FIT = 43.7
 HIGH_FIT = 62.5
+# Decided picks the fit was trained on at adoption — pinned like the
+# constants, so the page never claims the fit was trained on the
+# larger refreshed archive support.
+FIT_ADOPTION_N = 143
+# 2026 archive window cap (see docstring).
+WINDOW_END_CAP = "2026-12-31"
 
 
 def guarded_breakpoints(decided):
@@ -115,8 +125,11 @@ def main() -> int:
     picks = mod.parse(tracker)
 
     usable = []
-    skipped = {"no_edge": 0, "no_price": 0}
+    skipped = {"no_edge": 0, "no_price": 0, "after_archive_cap": 0}
     for p in picks:
+        if p["date"] > WINDOW_END_CAP:
+            skipped["after_archive_cap"] += 1
+            continue
         m = re.fullmatch(r"(\d+)¢", (p.get("edge") or "").strip())
         if not m:
             skipped["no_edge"] += 1
@@ -216,7 +229,7 @@ def main() -> int:
                 "Applied at display time only (src/lib/winprob.ts); raw "
                 "model numbers stay in the feed."
             ),
-            "n": len(decided_all),
+            "n": FIT_ADOPTION_N,
             "breakpoints": steps,
         },
         "bands": bands,
