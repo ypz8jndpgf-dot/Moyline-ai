@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { RECORD_START } from "@/lib/record-epoch";
 import type { PicksFeed } from "@/lib/picks";
 import { getTrackRecord } from "@/lib/store";
 import { pickWinEdge } from "@/lib/winprob";
@@ -35,7 +36,9 @@ export default async function MarketingPaywall({
   let winPct: string | null = null;
   try {
     const rec = await getTrackRecord();
-    const stars = rec.picks.filter((p) => p.star && p.result !== "Pending");
+    const stars = rec.picks.filter(
+      (p) => p.star && p.result !== "Pending" && p.date >= RECORD_START
+    );
     const w = stars.filter((p) => p.result === "Win").length;
     const l = stars.filter((p) => p.result === "Loss").length;
     if (w + l > 0) {

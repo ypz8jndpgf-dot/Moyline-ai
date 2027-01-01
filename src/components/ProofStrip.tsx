@@ -1,3 +1,4 @@
+import { RECORD_FLIPPED } from "@/lib/record-epoch";
 import {
   getFeaturedMetrics,
   formatRecord,
@@ -20,7 +21,11 @@ export default async function ProofStrip() {
     m.key === "sinceRecal" ? "Since Oct 16 · Golden Run" : m.label;
 
   const stats: { label: string; record: string; pct: string | null }[] = [
-    { label: "All-time record", record: formatRecord(f.anchor), pct: formatPct(f.anchor) },
+    {
+      label: RECORD_FLIPPED ? "2027 record" : "All-time record",
+      record: formatRecord(f.anchor),
+      pct: formatPct(f.anchor),
+    },
   ];
   if (f.showStars) {
     stats.push({

@@ -1,4 +1,11 @@
 import { getTrackRecord, type TrackPick } from "@/lib/store";
+import {
+  RECORD_START,
+  RECORD_FLIPPED,
+  ARCHIVE_2026,
+  inCurrentEpoch,
+  inArchive2026,
+} from "@/lib/record-epoch";
 
 /**
  * Showcase record stats — the single computation behind the homepage proof
@@ -14,7 +21,9 @@ import { getTrackRecord, type TrackPick } from "@/lib/store";
  * - The all-time record always shows — the full history is the product.
  */
 
-export const RECAL_DATE = "2026-10-16";
+/** @deprecated Use RECORD_START from lib/record-epoch. Kept as an alias
+ *  so existing imports keep working; it IS the epoch start. */
+export const RECAL_DATE = RECORD_START;
 
 export interface RecordStat {
   w: number;
@@ -78,7 +87,7 @@ function lastGradedDate(graded: TrackPick[]): string | null {
 export async function getRecalBetsAnalyzed(): Promise<number> {
   const rec = await getTrackRecord();
   return rec.picks.filter(
-    (p) => p.date >= RECAL_DATE && p.result !== "Pending"
+    (p) => inCurrentEpoch(p.date) && p.result !== "Pending"
   ).length;
 }
 
@@ -103,7 +112,11 @@ export function receiptsVerifiedLabel(picks: TrackPick[]): string {
 
 export async function getShowcaseRecords(): Promise<ShowcaseRecords> {
   const rec = await getTrackRecord();
-  const graded = rec.picks.filter((p) => p.result !== "Pending");
+  // Current epoch only: after the Jan 1, 2027 flip the 2026 picks live
+  // in the archive and never enter a current-record tally or floor.
+  const graded = rec.picks.filter(
+    (p) => p.result !== "Pending" && inCurrentEpoch(p.date)
+  );
 
   // All-time — every graded pick ever.
   const allTime = tally(graded);
@@ -115,9 +128,7 @@ export async function getShowcaseRecords(): Promise<ShowcaseRecords> {
   // Since the Oct 16 recalibration — same filter as GoldenRun
   // (decided games only; pushes never enter the tally).
   const sinceRecal = tally(
-    rec.picks.filter(
-      (p) => p.date >= RECAL_DATE && (p.result === "Win" || p.result === "Loss")
-    )
+    graded.filter((p) => p.result === "Win" || p.result === "Loss")
   );
   const sinceTotal = sinceRecal.w + sinceRecal.l;
   const showSinceRecal =
@@ -155,7 +166,9 @@ export interface TrendCard {
 
 export async function getTrendCards(): Promise<TrendCard[]> {
   const rec = await getTrackRecord();
-  const graded = rec.picks.filter((p) => p.result !== "Pending");
+  const graded = rec.picks.filter(
+    (p) => p.result !== "Pending" && inCurrentEpoch(p.date)
+  );
   const sport = (p: TrackPick) => sportLabel(p.sport);
   const type = (p: TrackPick) => classifyPick(p);
 
@@ -553,16 +566,19 @@ function segmentEligible(s: StatWithUnits): boolean {
 
 export async function getFeaturedMetrics(): Promise<FeaturedMetrics> {
   const rec = await getTrackRecord();
-  const graded = rec.picks.filter((p) => p.result !== "Pending");
+  // Current epoch only — story segments and floors re-apply from zero
+  // on 2027 data after the flip; the anchor is the 2027 record and is
+  // always shown, even at 0-0.
+  const graded = rec.picks.filter(
+    (p) => p.result !== "Pending" && inCurrentEpoch(p.date)
+  );
 
   const anchor = tallyWithUnits(graded);
 
   const stars = tallyWithUnits(graded.filter((p) => p.star));
   const showStars = stars.w + stars.l > 0 && stars.pct !== null && stars.pct >= 50;
 
-  const sinceRecal = tallyWithUnits(
-    graded.filter((p) => p.date >= RECAL_DATE)
-  );
+  const sinceRecal = tallyWithUnits(graded);
   const showSinceRecal =
     sinceRecal.w + sinceRecal.l >= 5 &&
     sinceRecal.pct !== null &&
@@ -599,7 +615,9 @@ export async function getFeaturedMetrics(): Promise<FeaturedMetrics> {
       decisions: stars.w + stars.l,
     });
   }
-  if (showSinceRecal) {
+  // After the flip the anchor already IS the since-start record, so a
+  // separate since-start story would duplicate it cell-for-cell.
+  if (showSinceRecal && !RECORD_FLIPPED) {
     candidates.push({
       key: "sinceRecal",
       label: "Since the Oct 16 rebuild",
@@ -746,9 +764,15 @@ export interface DaySummary {
 
 export interface RecordAnalytics {
   recalDate: string;
+  /** Current-epoch record (2027 after the flip; Oct 16, 2026 onward before). */
   allTime: StatWithUnits;
   preRecal: StatWithUnits;
   postRecal: StatWithUnits;
+  /** Frozen 2026 baseline (Oct 16–Dec 31, 2026) for the archive surface. */
+  archive2026: StatWithUnits;
+  archiveBySport: SegmentRow[];
+  archiveByType: SegmentRow[];
+  archivePropMarkets: SegmentRow[];
   /** Cumulative units after each date that has graded picks, ascending. */
   trajectory: { date: string; cumUnits: number }[];
   /** Per-day graded tallies, ascending by date (results calendar). */
@@ -760,11 +784,19 @@ export interface RecordAnalytics {
 
 export async function getRecordAnalytics(): Promise<RecordAnalytics> {
   const rec = await getTrackRecord();
-  const graded = rec.picks.filter((p) => p.result !== "Pending");
+  const allGraded = rec.picks.filter((p) => p.result !== "Pending");
+  // Current epoch drives the headline analytics; the 2026 archive is
+  // computed alongside it from the same source so the archive surface
+  // can never drift from the rows it lists.
+  const graded = allGraded.filter((p) => inCurrentEpoch(p.date));
+  const archivePicks = allGraded.filter((p) => inArchive2026(p.date));
 
   const allTime = tallyWithUnits(graded);
-  const preRecal = tallyWithUnits(graded.filter((p) => p.date < RECAL_DATE));
-  const postRecal = tallyWithUnits(graded.filter((p) => p.date >= RECAL_DATE));
+  const preRecal = tallyWithUnits(
+    allGraded.filter((p) => p.date < ARCHIVE_2026.start)
+  );
+  const postRecal = tallyWithUnits(archivePicks);
+  const archive2026 = tallyWithUnits(archivePicks);
 
   // Cumulative units by date (priced picks only; unpriced contribute 0).
   const byDate = new Map<string, number>();
@@ -815,6 +847,15 @@ export async function getRecordAnalytics(): Promise<RecordAnalytics> {
     allTime,
     preRecal,
     postRecal,
+    archive2026,
+    archiveBySport: segmentRows(archivePicks, (p) => sportLabel(p.sport)),
+    archiveByType: segmentRows(archivePicks, (p) =>
+      pickTypeLabel(classifyPick(p))
+    ),
+    archivePropMarkets: segmentRows(
+      archivePicks.filter((p) => classifyPick(p) === "Player prop"),
+      (p) => propMarket(p)
+    ),
     trajectory,
     days,
     bySport,
@@ -869,7 +910,7 @@ export async function getConfidenceCalibration(): Promise<ConfCalibration[]> {
   const rec = await getTrackRecord();
   const byConf = new Map<string, TrackPick[]>();
   for (const p of rec.picks) {
-    if (p.result === "Pending" || !p.conf) continue;
+    if (p.result === "Pending" || !p.conf || !inCurrentEpoch(p.date)) continue;
     const list = byConf.get(p.conf) ?? [];
     list.push(p);
     byConf.set(p.conf, list);

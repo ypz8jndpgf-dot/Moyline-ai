@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getTrackRecord, appendTrackPicks, type TrackPick, type TrackRecord } from "@/lib/store";
 import { auth } from "@/lib/auth";
 import { Redis } from "@upstash/redis";
+import { RECORD_START, inArchive2026 } from "@/lib/record-epoch";
 
 export const dynamic = "force-dynamic";
 
@@ -22,10 +23,41 @@ async function checkAdminSession(): Promise<boolean> {
   return !!(admin && email === admin);
 }
 
-/** Public: read the all-time record. */
+/** Public: read the record. Picks include the archived 2026 baseline
+ *  (never deleted); `currentTotals` counts only the current epoch
+ *  (2027 after the Jan 1 flip) and `archive2026Totals` the frozen
+ *  Oct 16–Dec 31, 2026 baseline, so tie-outs never re-merge them. */
 export async function GET() {
   const rec = await getTrackRecord();
-  return NextResponse.json(rec);
+  const tallyOf = (keep: (date: string) => boolean) => {
+    const graded = rec.picks.filter(
+      (p) => p.result !== "Pending" && keep(p.date)
+    );
+    return {
+      w: graded.filter((p) => p.result === "Win").length,
+      l: graded.filter((p) => p.result === "Loss").length,
+      p: graded.filter((p) => p.result === "Push").length,
+      picks: graded.length,
+      stars: {
+        w: graded.filter((p) => p.star && p.result === "Win").length,
+        l: graded.filter((p) => p.star && p.result === "Loss").length,
+        p: graded.filter((p) => p.star && p.result === "Push").length,
+      },
+    };
+  };
+  const current = tallyOf((d) => d >= RECORD_START);
+  return NextResponse.json({
+    ...rec,
+    // `totals` is DEFINED as the current-epoch tally in this response,
+    // whatever the stored scalar says — a consumer reading .totals can
+    // never get 2026+2027 merged. The stored scalar rides along as
+    // storedTotals for tie-out debugging.
+    totals: { w: current.w, l: current.l, p: current.p },
+    storedTotals: rec.totals,
+    recordStart: RECORD_START,
+    currentTotals: current,
+    archive2026Totals: tallyOf(inArchive2026),
+  });
 }
 
 /**

@@ -1,5 +1,6 @@
 import { Redis } from "@upstash/redis";
 import { mergeKey, normalizeGame } from "./card-utils";
+import { RECORD_START, RECORD_FLIPPED } from "./record-epoch";
 
 /** Virtual bankroll start and flat stake per paper bet. */
 export const PAPER_START = 1000;
@@ -36,6 +37,10 @@ function redis() {
 
 const BANKROLL_KEY = "moyline:paper:bankroll";
 const BETS_KEY = "moyline:paper:bets";
+/** Frozen final 2026 bankroll, snapshotted at the Jan 1, 2027 flip
+ *  before BANKROLL_KEY resets to PAPER_START. Bets are never deleted;
+ *  the archive is the pre-2027 rows plus this number. */
+const ARCHIVE_BANKROLL_KEY = "moyline:paper:bankroll:2026-archive";
 
 /** Profit on a winning stake at american odds. */
 export function profitFor(odds: number, stake: number): number {
@@ -82,6 +87,16 @@ export async function getBankroll(): Promise<number> {
   return Number(v);
 }
 
+/** Final archived 2026 bankroll, or null before the flip snapshots it. */
+export async function getArchivedBankroll(): Promise<number | null> {
+  try {
+    const v = await redis().get<number>(ARCHIVE_BANKROLL_KEY);
+    return v == null ? null : Number(v);
+  } catch {
+    return null;
+  }
+}
+
 export async function getBets(): Promise<PaperBet[]> {
   const bets = await redis().get<PaperBet[]>(BETS_KEY);
   return bets || [];
@@ -105,6 +120,10 @@ export async function placePaperBets(
   date: string,
   source: PaperSource = "card"
 ): Promise<PaperBet[]> {
+  // Epoch guard: a pre-2027 card re-pushed after the flip must not
+  // reserve stakes from the fresh 2027 bankroll (its settlement is
+  // epoch-neutralized, so the reservation would never come back).
+  if (RECORD_FLIPPED && date < RECORD_START) return [];
   const r = redis();
   const now = new Date().toISOString();
   const seen = new Set<string>();
@@ -206,6 +225,7 @@ export async function settlePaperBets(
   }
   const now = new Date().toISOString();
   let bankrollDelta = 0;
+  let archiveDelta = 0;
   const settled: PaperBet[] = [];
   for (const b of bets) {
     if (b.status !== "open") continue;
@@ -233,10 +253,28 @@ export async function settlePaperBets(
       bankrollDelta += b.stake; // stake back
     }
     settled.push(b);
+    // A pre-epoch bet settling after the Jan 1, 2027 flip (a Dec 31
+    // straggler) records its result on the archived ledger but must
+    // not move the fresh 2027 bankroll — its stake was reserved from
+    // the archived bankroll, which is frozen.
+    if (RECORD_FLIPPED && b.date < RECORD_START) {
+      const credit =
+        result === "win" ? b.stake + (b.pnl ?? 0) : result === "push" ? b.stake : 0;
+      bankrollDelta -= credit;
+      archiveDelta += credit;
+    }
   }
   if (settled.length > 0) {
     await r.set(BETS_KEY, bets);
     if (bankrollDelta !== 0) await r.incrbyfloat(BANKROLL_KEY, bankrollDelta);
+    // Credit the frozen archive only if the flip actually snapshotted
+    // it — never create the key from a lone straggler delta.
+    if (archiveDelta !== 0) {
+      const archived = await r.get<number>(ARCHIVE_BANKROLL_KEY);
+      if (archived != null) {
+        await r.incrbyfloat(ARCHIVE_BANKROLL_KEY, archiveDelta);
+      }
+    }
   }
   return settled;
 }

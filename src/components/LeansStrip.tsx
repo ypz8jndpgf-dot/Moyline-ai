@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getPicksFeed } from "@/lib/picks";
 import { getLeansEntries, leansTally } from "@/lib/leans";
 import LiveScore from "@/components/LiveScore";
+import { RECORD_FLIPPED, inCurrentEpoch } from "@/lib/record-epoch";
 
 /**
  * Leans strip (2026-12-06, epoch E11): today's top lean plus the
@@ -49,7 +50,9 @@ export default async function LeansStrip({
   }
 
   const entries = await getLeansEntries().catch(() => []);
-  const tally = leansTally(entries);
+  // Current epoch only: the 2026 Leans ledger archives Jan 1, 2027 and
+  // the showcase floor re-applies on 2027 leans alone.
+  const tally = leansTally(entries.filter((e) => inCurrentEpoch(e.date)));
 
   if (!top && tally.played === 0) return null;
 
@@ -83,7 +86,8 @@ export default async function LeansStrip({
           <p className="text-xs text-muted">
             <Link href="/track-record#leans" className="underline hover:text-gold">
               {tally.wins}-{tally.losses}
-              {tally.pushes > 0 ? `-${tally.pushes}` : ""} all-time ·{" "}
+              {tally.pushes > 0 ? `-${tally.pushes}` : ""}{" "}
+              {RECORD_FLIPPED ? "in 2027" : "all-time"} ·{" "}
               {tally.units >= 0 ? "+" : ""}
               {tally.units.toFixed(2)}u
             </Link>

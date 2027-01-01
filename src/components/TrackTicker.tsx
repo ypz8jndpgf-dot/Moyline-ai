@@ -1,5 +1,6 @@
 import { getTrackRecord, type TrackPick } from "@/lib/store";
 import { classifyPick } from "@/lib/records";
+import { RECORD_FLIPPED, inCurrentEpoch } from "@/lib/record-epoch";
 
 /**
  * Scrolling ticker tape of live track-record highlights.
@@ -88,24 +89,34 @@ function collectSegments(picks: TrackPick[]): Segment[] {
 
 export default async function TrackTicker() {
   const rec = await getTrackRecord();
-  const picks = rec.picks.filter((p) => p.result !== "Pending");
+  // Current epoch only — segment floors re-apply from zero after the
+  // Jan 1, 2027 flip; the lead line is computed from the picks
+  // themselves, never rec.totals, so a stale totals field cannot
+  // re-merge the archived 2026 record into the ticker.
+  const picks = rec.picks.filter(
+    (p) => p.result !== "Pending" && inCurrentEpoch(p.date)
+  );
 
-  if (picks.length < 20) return null;
+  if (picks.length < 20 && !RECORD_FLIPPED) return null;
 
   const items: string[] = [];
 
-  // Overall record always leads
-  const w = rec.totals.w;
-  const l = rec.totals.l;
+  // Current-epoch record always leads, even at 0-0 in early January.
+  const w = picks.filter((p) => p.result === "Win").length;
+  const l = picks.filter((p) => p.result === "Loss").length;
   const pct = w + l > 0 ? ((w / (w + l)) * 100).toFixed(1) : "0";
-  items.push(`★ ALL-TIME ${w}-${l} (${pct}%)`);
+  items.push(
+    RECORD_FLIPPED
+      ? `★ 2027 RECORD ${w}-${l}${w + l > 0 ? ` (${pct}%)` : " · 2026 ARCHIVED"}`
+      : `★ ALL-TIME ${w}-${l} (${pct}%)`
+  );
 
   for (const s of collectSegments(picks)) {
     const sp = ((s.w / (s.w + s.l)) * 100).toFixed(0);
     items.push(`${s.label} ${s.w}-${s.l} (${sp}%)`);
   }
 
-  if (items.length < 2) return null;
+  if (items.length < 2 && !RECORD_FLIPPED) return null;
 
   const doubled = [...items, ...items];
 

@@ -1,3 +1,4 @@
+import { RECORD_START, RECORD_FLIPPED } from "@/lib/record-epoch";
 import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { getSubscription, hasAccess, isFounder } from "@/lib/store";
@@ -559,7 +560,9 @@ export default async function PicksPage({
         ? [feed.bestLean]
         : [];
   const leansEntries = await getLeansEntries().catch(() => []);
-  const leansRecord = leansTally(leansEntries);
+  const leansRecord = leansTally(
+    leansEntries.filter((e) => e.date >= RECORD_START)
+  );
   // Yesterday's Leans (ledger order = ranked order; [0] was the Best
   // Lean / Play of the Day on empty-grid days) for the Yesterday strip
   // fallback below.
@@ -1558,7 +1561,7 @@ export default async function PicksPage({
                   <Link href="/track-record#leans" className="underline hover:text-gold">
                     Leans record: {leansRecord.wins}-{leansRecord.losses}
                     {leansRecord.pushes > 0 ? `-${leansRecord.pushes}` : ""}{" "}
-                    all-time · {leansRecord.units >= 0 ? "+" : ""}
+                    {RECORD_FLIPPED ? "in 2027" : "all-time"} · {leansRecord.units >= 0 ? "+" : ""}
                     {leansRecord.units.toFixed(2)}u
                   </Link>
                 </p>

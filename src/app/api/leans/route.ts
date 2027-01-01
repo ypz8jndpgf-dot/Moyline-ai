@@ -5,6 +5,7 @@ import {
   leansTally,
   type LeansEntry,
 } from "@/lib/leans";
+import { RECORD_START, inArchive2026 } from "@/lib/record-epoch";
 
 export const dynamic = "force-dynamic";
 
@@ -15,10 +16,18 @@ function cleanEnv(v: string | undefined): string {
   return s.replace(/^["']+|["']+$/g, "");
 }
 
-/** Public read: the Leans Ledger is a public tally by design. */
+/** Public read: the Leans Ledger is a public tally by design.
+ *  `tally` is the CURRENT epoch (2027 after the Jan 1 flip);
+ *  `archiveTally` is the frozen 2026 ledger. Entries are never deleted. */
 export async function GET() {
   const entries = await getLeansEntries();
-  return NextResponse.json({ ok: true, entries, tally: leansTally(entries) });
+  return NextResponse.json({
+    ok: true,
+    entries,
+    recordStart: RECORD_START,
+    tally: leansTally(entries.filter((e) => e.date >= RECORD_START)),
+    archiveTally: leansTally(entries.filter((e) => inArchive2026(e.date))),
+  });
 }
 
 function isValidEntry(e: unknown): e is LeansEntry {

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getPicksFeed } from "@/lib/picks";
 import { getLongshotEntries, longshotTally } from "@/lib/longshot";
+import { RECORD_FLIPPED, inCurrentEpoch } from "@/lib/record-epoch";
 
 /**
  * Longshot Ledger strip (2026-11-02, suggestion #37): today's longshot
@@ -39,7 +40,9 @@ export default async function LongshotStrip({
   }
 
   const entries = await getLongshotEntries().catch(() => []);
-  const tally = longshotTally(entries);
+  // Current epoch only: the 2026 Longshot ledger archives Jan 1, 2027
+  // and the showcase floor re-applies on 2027 longshots alone.
+  const tally = longshotTally(entries.filter((e) => inCurrentEpoch(e.date)));
 
   if (!today && tally.played === 0) return null;
 
@@ -68,7 +71,8 @@ export default async function LongshotStrip({
         {tally.played > 0 && (
           <p className="text-xs text-muted">
             {tally.cashed} cashed · {tally.wins}-{tally.losses}
-            {tally.pushes > 0 ? `-${tally.pushes}` : ""} all-time ·{" "}
+            {tally.pushes > 0 ? `-${tally.pushes}` : ""}{" "}
+            {RECORD_FLIPPED ? "in 2027" : "all-time"} ·{" "}
             {tally.units >= 0 ? "+" : ""}
             {tally.units.toFixed(2)}u
             {tally.biggest !== null ? ` · biggest +${tally.biggest}` : ""}

@@ -1,17 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { TrackPick, TrackRecord } from "@/lib/store";
 import type { DaySummary, RecordAnalytics, SegmentRow } from "@/lib/records";
 import type { ClvMovement } from "@/lib/clv";
 import type { CalibrationData } from "@/lib/calibration";
 import type { LeansEntry, LeansTally } from "@/lib/leans";
+import type { LongshotEntry, LongshotTally } from "@/lib/longshot";
 import RecordResetNotice from "@/components/RecordResetNotice";
+import {
+  RECORD_START,
+  RECORD_FLIPPED,
+  ARCHIVE_2026,
+  inArchive2026,
+} from "@/lib/record-epoch";
 
 /** Leans Ledger row as prepared server-side (units already resolved). */
 export type LeansRow = LeansEntry & { units: number };
 
-type Tab = "all" | "opt";
+type Tab = "all" | "opt" | "archive";
 
 /** Local copy of lib/clv's formatter — this is a client component and
  *  must not import the server-only clv module at runtime. */
@@ -248,33 +255,53 @@ function fmtRoi(roiPct: number | null): string {
   return `${roiPct >= 0 ? "+" : "-"}${Math.abs(roiPct).toFixed(1)}%`;
 }
 
-function UnitsBand({ analytics }: { analytics: RecordAnalytics }) {
-  const { allTime, preRecal, postRecal } = analytics;
+function UnitsBand({
+  analytics,
+  archive = false,
+}: {
+  analytics: RecordAnalytics;
+  archive?: boolean;
+}) {
+  const { allTime, preRecal, postRecal, archive2026 } = analytics;
   const cards: { label: string; value: string; sub: string; cls: string }[] = [
     {
-      label: "All-time units",
+      label: RECORD_FLIPPED ? "2027 units" : "All-time units",
       value: fmtUnits(allTime.units.units),
-      sub: `${allTime.w}–${allTime.l}${allTime.p ? `–${allTime.p}` : ""} all-time`,
+      sub: `${allTime.w}–${allTime.l}${allTime.p ? `–${allTime.p}` : ""} ${RECORD_FLIPPED ? "in 2027" : "all-time"}`,
       cls: allTime.units.units >= 0 ? "text-emerald-400" : "text-red-400",
     },
     {
-      label: "All-time ROI",
+      label: RECORD_FLIPPED ? "2027 ROI" : "All-time ROI",
       value: fmtRoi(allTime.units.roiPct),
       sub: "return on units risked",
       cls: (allTime.units.roiPct ?? 0) >= 0 ? "text-emerald-400" : "text-red-400",
     },
-    {
-      label: "Before Oct 16",
-      value: fmtUnits(preRecal.units.units),
-      sub: `${preRecal.w}–${preRecal.l}${preRecal.p ? `–${preRecal.p}` : ""} · pre-recalibration`,
-      cls: preRecal.units.units >= 0 ? "text-emerald-400" : "text-red-400",
-    },
-    {
-      label: "Since Oct 16",
-      value: fmtUnits(postRecal.units.units),
-      sub: `${postRecal.w}–${postRecal.l}${postRecal.p ? `–${postRecal.p}` : ""} · post-recalibration`,
-      cls: postRecal.units.units >= 0 ? "text-emerald-400" : "text-red-400",
-    },
+    RECORD_FLIPPED
+      ? {
+          label: "2026 archive units",
+          value: fmtUnits(archive2026.units.units),
+          sub: `${archive2026.w}–${archive2026.l}${archive2026.p ? `–${archive2026.p}` : ""} · ${ARCHIVE_2026.rangeLabel}, frozen`,
+          cls: archive2026.units.units >= 0 ? "text-emerald-400" : "text-red-400",
+        }
+      : {
+          label: "Before Oct 16",
+          value: fmtUnits(preRecal.units.units),
+          sub: `${preRecal.w}–${preRecal.l}${preRecal.p ? `–${preRecal.p}` : ""} · pre-recalibration`,
+          cls: preRecal.units.units >= 0 ? "text-emerald-400" : "text-red-400",
+        },
+    RECORD_FLIPPED
+      ? {
+          label: "2026 archive ROI",
+          value: fmtRoi(archive2026.units.roiPct),
+          sub: "archived baseline · never rewritten",
+          cls: (archive2026.units.roiPct ?? 0) >= 0 ? "text-emerald-400" : "text-red-400",
+        }
+      : {
+          label: "Since Oct 16",
+          value: fmtUnits(postRecal.units.units),
+          sub: `${postRecal.w}–${postRecal.l}${postRecal.p ? `–${postRecal.p}` : ""} · post-recalibration`,
+          cls: postRecal.units.units >= 0 ? "text-emerald-400" : "text-red-400",
+        },
   ];
   return (
     <div className="mb-8">
@@ -293,7 +320,10 @@ function UnitsBand({ analytics }: { analytics: RecordAnalytics }) {
       </div>
       <p className="text-xs text-muted mt-2">
         1 unit risked per pick at the price it was published at · computed on{" "}
-        {allTime.units.priced} of {allTime.units.graded} graded picks with a recorded price.
+        {archive
+          ? `${archive2026.units.priced} of ${archive2026.units.graded} archived`
+          : `${allTime.units.priced} of ${allTime.units.graded}`}{" "}
+        graded picks with a recorded price.
       </p>
     </div>
   );
@@ -339,7 +369,7 @@ function TrajectoryChart({ analytics }: { analytics: RecordAnalytics }) {
           {/* recalibration marker */}
           <line x1={recalX} x2={recalX} y1={PT} y2={H - PB} stroke="#f5c518" strokeDasharray="4 4" strokeWidth="1" opacity="0.7" />
           <text x={recalX} y={PT - 6} textAnchor={recalLabelAnchor} fontSize="11" fill="#f5c518" fontWeight="bold">
-            Oct 16 · algo recalibrated
+            {RECORD_FLIPPED ? "Jan 1 · 2027 epoch" : "Oct 16 · algo recalibrated"}
           </text>
           {/* area + line */}
           <polygon points={area} fill="#f5c518" opacity="0.08" />
@@ -364,8 +394,9 @@ function TrajectoryChart({ analytics }: { analytics: RecordAnalytics }) {
           </text>
         </svg>
         <p className="text-xs text-muted mt-2">
-          Every graded pick at its published price — the dip is the old algo; the line since the
-          Oct 16 recalibration is the current one.
+          {RECORD_FLIPPED
+            ? "Every graded 2027 pick at its published price, cumulative from Jan 1, 2027. The 2026 curve is frozen in the archive tab."
+            : "Every graded pick at its published price — the dip is the old algo; the line since the Oct 16 recalibration is the current one."}
         </p>
       </div>
     </div>
@@ -631,17 +662,37 @@ function SegmentTable({ title, rows }: { title: string; rows: SegmentRow[] }) {
   );
 }
 
-function SegmentTables({ analytics }: { analytics: RecordAnalytics }) {
+function SegmentTables({
+  analytics,
+  archive = false,
+}: {
+  analytics: RecordAnalytics;
+  archive?: boolean;
+}) {
   return (
     <div className="mb-8">
       <p className="text-xs font-bold uppercase tracking-[0.3em] text-gold mb-3">
-        Record by segment · all-time
+        Record by segment ·{" "}
+        {archive
+          ? `2026 archive (${ARCHIVE_2026.rangeLabel})`
+          : RECORD_FLIPPED
+            ? "2027"
+            : "all-time"}
       </p>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 mb-3">
-        <SegmentTable title="By sport" rows={analytics.bySport} />
-        <SegmentTable title="By play type" rows={analytics.byType} />
+        <SegmentTable
+          title="By sport"
+          rows={archive ? analytics.archiveBySport : analytics.bySport}
+        />
+        <SegmentTable
+          title="By play type"
+          rows={archive ? analytics.archiveByType : analytics.byType}
+        />
       </div>
-      <SegmentTable title="Player props by market" rows={analytics.propMarkets} />
+      <SegmentTable
+          title="Player props by market"
+          rows={archive ? analytics.archivePropMarkets : analytics.propMarkets}
+        />
       <p className="text-xs text-muted mt-2 max-w-2xl">
         Every segment of the verified record — the strong and the weak alike. Nothing is
         filtered out; segments are how the algo decides where its edge actually lives.
@@ -765,17 +816,35 @@ const regimeRules = (betsAnalyzed: number) => [
  * off below the main record — leans are sub-bar plays graded in
  * their own record, never counted above.
  */
-function LeansLedger({ rows, tally: t }: { rows: LeansRow[]; tally: LeansTally }) {
-  if (rows.length === 0) return null;
+function LeansLedger({
+  rows,
+  tally: t,
+  archive = false,
+}: {
+  rows: LeansRow[];
+  tally: LeansTally;
+  archive?: boolean;
+}) {
+  if (rows.length === 0 && !archive) {
+    if (!RECORD_FLIPPED) return null;
+    return (
+      <p id="leans" className="mt-12 scroll-mt-24 text-xs text-muted">
+        📌 Leans Ledger: 0-0 in 2027 — first graded lean lands here; the
+        2026 ledger is in the archive tab.
+      </p>
+    );
+  }
   return (
-    <div id="leans" className="mt-12 scroll-mt-24">
+    <div id={archive ? "archive-leans" : "leans"} className="mt-12 scroll-mt-24">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-2">
         <span className="text-xs font-bold uppercase tracking-[0.3em] text-gold">
-          📌 Leans Ledger
+          📌 Leans Ledger{archive ? " · 2026 archive" : ""}
         </span>
         <span className="text-sm text-muted">
           {t.wins}-{t.losses}
-          {t.pushes > 0 ? `-${t.pushes}` : ""} all-time · {fmtUnits2(t.units)}
+          {t.pushes > 0 ? `-${t.pushes}` : ""}{" "}
+          {archive ? "final 2026" : RECORD_FLIPPED ? "in 2027" : "all-time"} ·{" "}
+          {fmtUnits2(t.units)}
         </span>
       </div>
       <p className="text-xs text-muted mb-4 max-w-2xl">
@@ -829,6 +898,74 @@ function LeansLedger({ rows, tally: t }: { rows: LeansRow[]; tally: LeansTally }
   );
 }
 
+/** Longshot Ledger rows — current epoch, or the frozen 2026 archive. */
+function LongshotLedger({
+  rows,
+  tally: t,
+  archive = false,
+}: {
+  rows: LongshotEntry[];
+  tally: LongshotTally;
+  archive?: boolean;
+}) {
+  if (rows.length === 0 && !archive) return null;
+  const sorted = [...rows].sort((a, b) => (a.date < b.date ? 1 : -1));
+  return (
+    <div id={archive ? "archive-longshot" : "longshot"} className="mt-12 scroll-mt-24">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-2">
+        <span className="text-xs font-bold uppercase tracking-[0.3em] text-gold">
+          🎯 Longshot Ledger{archive ? " · 2026 archive" : ""}
+        </span>
+        <span className="text-sm text-muted">
+          {t.wins}-{t.losses}
+          {t.pushes > 0 ? `-${t.pushes}` : ""}{" "}
+          {archive ? "final 2026" : RECORD_FLIPPED ? "in 2027" : "all-time"} ·{" "}
+          {fmtUnits2(t.units)}
+          {t.biggest !== null ? ` · biggest +${t.biggest}` : ""}
+        </span>
+      </div>
+      <p className="text-xs text-muted mb-4 max-w-2xl">
+        One +300-or-longer shot a day, graded at its published price (1u
+        flat). Separate from the main record — longshots never count in it.
+      </p>
+      <div className="card overflow-hidden border-gold/20">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-[10px] uppercase tracking-[0.2em] text-muted border-b border-line bg-white/[0.02]">
+                <th className="text-left p-3.5">Date</th>
+                <th className="text-left p-3.5">Game</th>
+                <th className="text-left p-3.5">Play</th>
+                <th className="text-left p-3.5">Price</th>
+                <th className="text-left p-3.5">Result</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sorted.map((row, i) => (
+                <tr
+                  key={`${row.date}|${row.game}|${row.play}|${i}`}
+                  className="border-b border-line/50 last:border-0 hover:bg-white/[0.02] transition-colors"
+                >
+                  <td className="p-3.5 text-muted text-xs whitespace-nowrap">{row.date}</td>
+                  <td className="p-3.5 font-bold">
+                    {row.game}
+                    {row.final && (
+                      <span className="block text-muted font-normal text-xs mt-0.5">{row.final}</span>
+                    )}
+                  </td>
+                  <td className="p-3.5 whitespace-nowrap">{row.play}</td>
+                  <td className="p-3.5 text-muted text-xs whitespace-nowrap">{row.price}</td>
+                  <td className="p-3.5"><ResultBadge result={row.result} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function RecordTabs({
   rec,
   analytics,
@@ -836,6 +973,13 @@ export default function RecordTabs({
   calibration,
   leansRows,
   leansTally,
+  archiveLeansRows,
+  archiveLeansTally,
+  longshotRows,
+  longshotTally,
+  archiveLongshotRows,
+  archiveLongshotTally,
+  archivedBankroll,
 }: {
   rec: TrackRecord;
   analytics: RecordAnalytics;
@@ -843,16 +987,38 @@ export default function RecordTabs({
   calibration: CalibrationData;
   leansRows: LeansRow[];
   leansTally: LeansTally;
+  archiveLeansRows: LeansRow[];
+  archiveLeansTally: LeansTally;
+  longshotRows: LongshotEntry[];
+  longshotTally: LongshotTally;
+  archiveLongshotRows: LongshotEntry[];
+  archiveLongshotTally: LongshotTally;
+  archivedBankroll: number | null;
 }) {
   const [tab, setTab] = useState<Tab>("all");
+  // #archive-2026 links (homepage, ★ strip, reset notice) land on the
+  // archive tab, not the top of the 2027 record.
+  useEffect(() => {
+    if (RECORD_FLIPPED && window.location.hash === "#archive-2026") {
+      setTab("archive");
+    }
+  }, []);
   const optStart = rec.optimizedStartDate ?? "2026-10-16";
-  const allPicks = rec.picks.filter((x) => x.result !== "Pending");
+  // Current epoch only on the main tab — after the Jan 1, 2027 flip the
+  // 2026 picks render under the archive tab, never in the headline.
+  const allPicks = rec.picks.filter(
+    (x) => x.result !== "Pending" && x.date >= RECORD_START
+  );
+  const archivePicks = rec.picks.filter(
+    (x) => x.result !== "Pending" && inArchive2026(x.date)
+  );
   const optPicks = rec.picks.filter((x) => x.date >= optStart);
   // Live graded count in the recalibrated regime — the "bets analyzed"
   // number, derived from the same record this page renders (never a
   // hardcode; the 359 it replaced was a pre-reset leftover).
   const optGraded = optPicks.filter((x) => x.result !== "Pending").length;
-  const shown = tab === "all" ? allPicks : optPicks;
+  const shown =
+    tab === "archive" ? archivePicks : tab === "opt" ? optPicks : allPicks;
   const t = tally(shown);
 
   return (
@@ -870,11 +1036,15 @@ export default function RecordTabs({
       </div>
 
       <div className="inline-flex rounded-full border border-line bg-white/[0.03] p-1 mb-8">
-        {(
-          [
-            ["all", "All-time"],
-            ["opt", "Optimized"],
-          ] as [Tab, string][]
+        {(RECORD_FLIPPED
+          ? ([
+              ["all", "2027 record"],
+              ["archive", "2026 archive"],
+            ] as [Tab, string][])
+          : ([
+              ["all", "All-time"],
+              ["opt", "Optimized"],
+            ] as [Tab, string][])
         ).map(([id, label]) => (
           <button
             key={id}
@@ -915,15 +1085,25 @@ export default function RecordTabs({
         {t.pct !== null && <span className="text-gold font-display text-2xl">{t.pct}%</span>}
       </div>
       <p className="text-xs text-muted mb-2">
-        {tab === "all"
-          ? `All-time record since ${rec.startDate}`
-          : "Picks under the optimized selection rules"}
+        {tab === "archive"
+          ? `Archived baseline · ${ARCHIVE_2026.rangeLabel} · frozen, never rewritten`
+          : tab === "all"
+            ? RECORD_FLIPPED
+              ? "Current record since Jan 1, 2027"
+              : `All-time record since ${rec.startDate}`
+            : "Picks under the optimized selection rules"}
       </p>
       <BeatCloseLine picks={shown} />
 
-      <UnitsBand analytics={analytics} />
-      <TrajectoryChart analytics={analytics} />
-      <ResultsCalendar days={analytics.days} picks={allPicks} />
+      <div id={tab === "archive" ? "archive-2026" : undefined} className="scroll-mt-24">
+        <UnitsBand analytics={analytics} archive={tab === "archive"} />
+      </div>
+      {tab !== "archive" && (
+        <>
+          <TrajectoryChart analytics={analytics} />
+          <ResultsCalendar days={analytics.days} picks={allPicks} />
+        </>
+      )}
 
       <div className="mb-8 max-w-2xl">
         <StatCards t={t} />
@@ -931,10 +1111,36 @@ export default function RecordTabs({
       </div>
 
       <Featured picks={shown} />
-      <SegmentTables analytics={analytics} />
-      <CalibrationSection cal={calibration} />
+      <SegmentTables analytics={analytics} archive={tab === "archive"} />
+      {tab !== "archive" && <CalibrationSection cal={calibration} />}
       <PickTable picks={shown} clvByPick={clvByPick} />
-      <LeansLedger rows={leansRows} tally={leansTally} />
+      {tab === "archive" ? (
+        <>
+          <LeansLedger rows={archiveLeansRows} tally={archiveLeansTally} archive />
+          <LongshotLedger
+            rows={archiveLongshotRows}
+            tally={archiveLongshotTally}
+            archive
+          />
+          {archivedBankroll !== null && (
+            <p className="mt-12 text-sm text-muted">
+              💵 Paper bankroll, 2026 archive:{" "}
+              <span className="text-paper font-bold">
+                ${archivedBankroll.toFixed(2)}
+              </span>{" "}
+              final (started $1,000, $10 flat per card pick) — the 2027
+              bankroll restarted at $1,000 on Jan 1.
+            </p>
+          )}
+        </>
+      ) : (
+        <>
+          <LeansLedger rows={leansRows} tally={leansTally} />
+          {RECORD_FLIPPED && (
+            <LongshotLedger rows={longshotRows} tally={longshotTally} />
+          )}
+        </>
+      )}
 
       {rec.note && <p className="text-xs text-muted mt-4 max-w-2xl">{rec.note}</p>}
       <p className="text-xs text-muted mt-4">Analysis for entertainment purposes — not financial advice.</p>

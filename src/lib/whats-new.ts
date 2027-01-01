@@ -14,6 +14,12 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    date: "2027-01-01",
+    title: "2027 record epoch is live — 2026 archived in full",
+    blurb:
+      "The flip we announced Dec 18 is done: the current record grades from Jan 1, 2027, and the complete 2026 record (Oct 16–Dec 31, 2026) — every pick, losers included, plus the 2026 Leans ledger, Longshot ledger, and paper bankroll — sits in the 2026 archive on the Record tab, frozen and permanent. Dec 31 games graded into 2026 before the flip. Nothing was deleted; our research shadows kept accruing across the boundary.",
+  },
+  {
     date: "2026-12-24",
     title: "⭐ Play of the Day on empty-grid days",
     blurb:

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import RecordResetNotice from "@/components/RecordResetNotice";
+import { RECORD_FLIPPED, ARCHIVE_2026 } from "@/lib/record-epoch";
 import {
   getFeaturedMetrics,
   formatPct,
@@ -28,9 +29,11 @@ export default async function FeaturedRecord() {
     anchor?: boolean;
   }[] = [
     {
-      label: "All-time",
+      label: RECORD_FLIPPED ? "2027 record" : "All-time",
       stat: f.anchor,
-      note: "Every graded pick, ever",
+      note: RECORD_FLIPPED
+        ? "Every graded pick since Jan 1, 2027"
+        : "Every graded pick, ever",
       anchor: true,
     },
     ...stories.map((s) => ({
@@ -126,6 +129,17 @@ export default async function FeaturedRecord() {
         <p className="text-[11px] text-muted mt-2 text-center">
           No cherry-picking, no deleted picks — the track record is the product.
         </p>
+        {RECORD_FLIPPED && (
+          <p className="text-[11px] text-muted mt-2 text-center">
+            2026 learning year archived in full ({ARCHIVE_2026.rangeLabel}) —{" "}
+            <Link
+              href="/track-record#archive-2026"
+              className="text-gold hover:text-goldsoft transition-colors"
+            >
+              see the 2026 archive →
+            </Link>
+          </p>
+        )}
         <div className="mt-5">
           <RecordResetNotice variant="homepage" />
         </div>

@@ -1,5 +1,6 @@
 import { getTrackRecord } from "@/lib/store";
 import { classifyPick } from "@/lib/records";
+import { RECORD_FLIPPED, inCurrentEpoch } from "@/lib/record-epoch";
 
 /**
  * Marketing highlights strip — fully dynamic from the live track record.
@@ -15,9 +16,11 @@ import { classifyPick } from "@/lib/records";
  */
 export default async function TrackHighlights() {
   const rec = await getTrackRecord();
-  const picks = rec.picks.filter((p) => p.result !== "Pending");
+  const picks = rec.picks.filter(
+    (p) => p.result !== "Pending" && inCurrentEpoch(p.date)
+  );
 
-  if (picks.length < 20) return null;
+  if (picks.length < 20 && !RECORD_FLIPPED) return null;
 
   const tally = (list: typeof picks): [number, number, number] => [
     list.filter((p) => p.result === "Win").length,
@@ -90,7 +93,19 @@ export default async function TrackHighlights() {
   const [rw, rl, rp] = tally(recent);
   add("Last 20 picks", rw, rl, rp, "recent form", 15);
 
-  if (cards.length === 0) return null;
+  if (cards.length === 0) {
+    // Below floor in the new epoch: muted line, never a vanishing card.
+    if (!RECORD_FLIPPED) return null;
+    return (
+      <p className="mb-10 text-xs text-muted">
+        Track record highlights: no 2027 segment has cleared the sample
+        and performance floors yet — every graded pick on the{" "}
+        <a href="/track-record" className="underline hover:text-gold">
+          full record →
+        </a>
+      </p>
+    );
+  }
 
   // Hottest first, max 4
   cards.sort((a, b) => b.score - a.score);

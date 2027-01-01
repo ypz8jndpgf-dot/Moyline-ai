@@ -1,4 +1,11 @@
-import { getBankroll, getBets, PAPER_START, type PaperBet } from "@/lib/paper";
+import {
+  getBankroll,
+  getArchivedBankroll,
+  getBets,
+  PAPER_START,
+  type PaperBet,
+} from "@/lib/paper";
+import { RECORD_START, RECORD_FLIPPED } from "@/lib/record-epoch";
 import { auth } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -57,10 +64,19 @@ export default async function PaperPage() {
       </div>
     );
   }
-  const [bankroll, bets] = await Promise.all([getBankroll(), getBets()]);
+  const [bankroll, archivedBankroll, allBets] = await Promise.all([
+    getBankroll(),
+    getArchivedBankroll(),
+    getBets(),
+  ]);
   const pnl = Math.round((bankroll - PAPER_START) * 100) / 100;
   const srcOf = (b: PaperBet) => b.source || "card"; // legacy bets predate the field
-  const open = bets.filter((b) => b.status === "open");
+  // Current epoch drives the headline; pre-2027 rows are the archive
+  // (kept, never deleted). Open bets show regardless of epoch — a
+  // Dec 31 straggler settling late is still an open obligation.
+  const bets = allBets.filter((b) => b.date >= RECORD_START);
+  const archiveBets = allBets.filter((b) => b.date < RECORD_START);
+  const open = allBets.filter((b) => b.status === "open");
   const settled = bets
     .filter((b) => b.status !== "open")
     .sort((a, b) => (b.settled_at || "").localeCompare(a.settled_at || ""))
@@ -87,6 +103,14 @@ export default async function PaperPage() {
       </h1>
       <p className="text-sm text-muted mb-6">
         Every card pick auto-tracked at $10 flat. Virtual money — no real wagers.
+        {RECORD_FLIPPED && archivedBankroll !== null && (
+          <>
+            {" "}
+            2027 bankroll started fresh Jan 1; 2026 archived at $
+            {archivedBankroll.toFixed(2)} across {archiveBets.length} paper
+            bets (rows kept).
+          </>
+        )}
       </p>
 
       <div className="grid grid-cols-3 gap-3 mb-8">

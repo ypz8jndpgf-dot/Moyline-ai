@@ -1,16 +1,18 @@
 import { getTrackRecord } from "@/lib/store";
 import { getPicksFeed } from "@/lib/picks";
+import { RECORD_FLIPPED, inCurrentEpoch } from "@/lib/record-epoch";
 
 export default async function FeaturedPlays() {
   const rec = await getTrackRecord();
-  // All-time featured (★) record — every starred pick ever, no filters.
+  // Current-epoch featured (★) record — 2026 stars live in the archive
+  // after the Jan 1, 2027 flip and never enter this tally or its floor.
   const stars = rec.picks
-    .filter((p) => p.star && p.result !== "Pending")
+    .filter((p) => p.star && p.result !== "Pending" && inCurrentEpoch(p.date))
     .sort((a, b) => (a.date < b.date ? 1 : -1));
   // Pending stars: from track record + today's live feed (feed has today's ★
   // before the morning grader runs).
   const pendingStars = rec.picks
-    .filter((p) => p.star && p.result === "Pending")
+    .filter((p) => p.star && p.result === "Pending" && inCurrentEpoch(p.date))
     .sort((a, b) => (a.date < b.date ? 1 : -1));
 
   try {
@@ -67,7 +69,17 @@ export default async function FeaturedPlays() {
   const pct = w + l > 0 ? ((w / (w + l)) * 100).toFixed(1) : null;
   const recent = [...pendingStars, ...stars];
 
-  if (stars.length === 0 && pendingStars.length === 0) return null;
+  if (stars.length === 0 && pendingStars.length === 0) {
+    if (!RECORD_FLIPPED) return null;
+    return (
+      <p className="mb-8 text-xs text-muted">
+        ★ Featured plays: 0-0 in 2027 — the 2026 ★ record is in the{" "}
+        <a href="/track-record#archive-2026" className="underline hover:text-gold">
+          2026 archive →
+        </a>
+      </p>
+    );
+  }
 
   return (
     <section className="mb-10">

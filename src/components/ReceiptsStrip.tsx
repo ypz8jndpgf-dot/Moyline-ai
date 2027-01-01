@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getTrackRecord } from "@/lib/store";
 import { receiptsVerifiedLabel } from "@/lib/records";
+import { RECORD_FLIPPED, inCurrentEpoch } from "@/lib/record-epoch";
 
 /**
  * Receipts strip (DeepChamp-inspired "proof by product", MoyLine-honest
@@ -16,8 +17,10 @@ export default async function ReceiptsStrip() {
   try {
     const rec = await getTrackRecord();
     verifiedLabel = receiptsVerifiedLabel(rec.picks);
-    const t = rec.totals;
-    if (t && t.w + t.l + t.p > 0) betCount = t.w + t.l + t.p;
+    const n = rec.picks.filter(
+      (x) => x.result !== "Pending" && inCurrentEpoch(x.date)
+    ).length;
+    if (n > 0) betCount = n;
   } catch {
     /* count is a bonus, never a blocker */
   }
@@ -26,7 +29,7 @@ export default async function ReceiptsStrip() {
     { big: "7:00am ET", small: "The full card lands every morning" },
     { big: "6:30am ET", small: "Yesterday's card graded & published — win or lose" },
     ...(betCount
-      ? [{ big: String(betCount), small: "Graded bets on the public record, losers included" }]
+      ? [{ big: String(betCount), small: RECORD_FLIPPED ? "Graded bets on the 2027 record, losers included — 2026 archived in full" : "Graded bets on the public record, losers included" }]
       : []),
     { big: "Nightly", small: "Site numbers tie out to the official tracker, bet for bet" },
   ];

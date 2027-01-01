@@ -12,6 +12,7 @@ import GoldenRun from "@/components/GoldenRun";
 import TrackHighlights from "@/components/TrackHighlights";
 import TrackTicker from "@/components/TrackTicker";
 import { getTrendCards, getRecalBetsAnalyzed } from "@/lib/records";
+import { RECORD_FLIPPED } from "@/lib/record-epoch";
 import PromoVideo from "@/components/PromoVideo";
 import LongshotStrip from "@/components/LongshotStrip";
 import LeansStrip from "@/components/LeansStrip";
@@ -85,7 +86,9 @@ export default async function Home() {
       <div className="mb-8 text-center sm:text-left">
         <div className="inline-flex items-center gap-2 mb-3 px-3 py-1.5 rounded-full border border-gold/40 bg-gold/10 text-gold text-[11px] font-bold uppercase tracking-[0.2em]">
           <span>✦</span>
-          Algo recalibrated Oct 16 — {betsAnalyzed} bets analyzed
+          {RECORD_FLIPPED
+            ? `2027 record epoch — ${betsAnalyzed} graded bets · 2026 archived`
+            : `Algo recalibrated Oct 16 — ${betsAnalyzed} bets analyzed`}
         </div>
         <h1 className="font-display text-4xl sm:text-6xl leading-tight">
           MAJOR BOOKS. <span className="gold-text">EVERY LINE WE TRACK.</span>
@@ -151,17 +154,18 @@ export default async function Home() {
         <div className="flex items-center gap-2 mb-1">
           <span className="text-gold text-lg">✦</span>
           <span className="text-xs font-bold uppercase tracking-[0.2em] text-gold">
-            Recalibrated Oct 16 · Where the edge lives
+            {RECORD_FLIPPED
+              ? "2027 record · Where the edge lives"
+              : "Recalibrated Oct 16 · Where the edge lives"}
           </span>
         </div>
         <h2 className="font-display text-2xl sm:text-3xl mb-2">
           We found the leak. <span className="gold-text">We fixed it.</span>
         </h2>
         <p className="text-sm text-muted mb-5 max-w-3xl leading-relaxed">
-          {betsAnalyzed} graded bets analyzed. The data was blunt: our "highest confidence" plays were
-          hitting 38% while mid-tier plays hit 54% — the scale was upside-down. So we rebuilt
-          it: tiers recalibrated, stars sharpened, moneylines prioritized, sport-specific rules.
-          These are the segments that keep winning:
+          {RECORD_FLIPPED
+            ? `${betsAnalyzed} graded bets in the 2027 record so far. These are the segments clearing our sample and performance floors on 2027 data alone:`
+            : `${betsAnalyzed} graded bets analyzed. The data was blunt: our "highest confidence" plays were hitting 38% while mid-tier plays hit 54% — the scale was upside-down. So we rebuilt it: tiers recalibrated, stars sharpened, moneylines prioritized, sport-specific rules. These are the segments that keep winning:`}
         </p>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {trends.map((t) => (

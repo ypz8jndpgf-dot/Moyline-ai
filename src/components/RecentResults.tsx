@@ -1,15 +1,23 @@
 import { getTrackRecord } from "@/lib/store";
 import { clvMovementsForPicks, formatClvMovement } from "@/lib/clv";
+import { inCurrentEpoch } from "@/lib/record-epoch";
 
 export default async function RecentResults() {
   const rec = await getTrackRecord();
   const graded = rec.picks
-    .filter((p) => p.result !== "Pending")
+    .filter((p) => p.result !== "Pending" && inCurrentEpoch(p.date))
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
     .slice(0, 10);
   const clv = await clvMovementsForPicks(graded);
 
-  const { w, l, p } = rec.totals;
+  // Tally from the current-epoch picks themselves, never rec.totals,
+  // so a stale totals field cannot re-merge the 2026 archive.
+  const epochGraded = rec.picks.filter(
+    (x) => x.result !== "Pending" && inCurrentEpoch(x.date)
+  );
+  const w = epochGraded.filter((x) => x.result === "Win").length;
+  const l = epochGraded.filter((x) => x.result === "Loss").length;
+  const p = epochGraded.filter((x) => x.result === "Push").length;
   // Below .500 the showcase block hides (#117, 2026-12-21) — but say so
   // with a muted line instead of vanishing silently, same as #111.
   if (w + l > 0 && w / (w + l) < 0.5) {

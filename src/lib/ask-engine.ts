@@ -9,6 +9,7 @@
  * cover something the reply says so plainly. Nothing is invented.
  */
 
+import { RECORD_FLIPPED } from "@/lib/record-epoch";
 import { winEdgeInfo, formatWinEdge } from "./winprob";
 
 /** Coarse question category, for privacy-clean usage stats (counts only). */
@@ -957,8 +958,12 @@ function answerProps(question: string, contextGames: Game[], data: AskData): str
 function answerRecord(data: AskData): string {
   const r = data.records;
   if (!r) return "I can't pull the track record right this second — the Record tab has the full, always-current history.";
-  const parts: string[] = [`All-time, the card is ${statLine(r.allTime)}.`];
-  if (r.showSinceRecal) parts.push(`Since the October 16th recalibration we're ${statLine(r.sinceRecal)} — that's the run the current model is on.`);
+  const parts: string[] = [
+    RECORD_FLIPPED
+      ? `The 2027 record is ${statLine(r.allTime)} — grading restarted Jan 1, 2027, and the full 2026 record (Oct 16–Dec 31, 2026) is archived on the Record tab.`
+      : `All-time, the card is ${statLine(r.allTime)}.`,
+  ];
+  if (r.showSinceRecal && !RECORD_FLIPPED) parts.push(`Since the October 16th recalibration we're ${statLine(r.sinceRecal)} — that's the run the current model is on.`);
   if (r.showStars) parts.push(`The ★ plays are ${statLine(r.stars)}.`);
   if (r.showLast7) parts.push(`Last 7 days: ${statLine(r.last7)}.`);
   parts.push("Every graded pick is on the Record tab if you want the receipts.");

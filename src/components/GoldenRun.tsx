@@ -1,4 +1,5 @@
 import { getShowcaseRecords } from "@/lib/records";
+import { RECORD_FLIPPED } from "@/lib/record-epoch";
 
 /**
  * THE GOLDEN STICKER — the record since the Oct 16 algo recalibration,
@@ -28,17 +29,19 @@ export default async function GoldenRun() {
               {w}-{l}
             </div>
             <div className="text-[10px] font-black uppercase tracking-widest text-black/70">
-              since recal
+              {RECORD_FLIPPED ? "in 2027" : "since recal"}
             </div>
           </div>
 
           <div className="text-center sm:text-left">
             <p className="font-display text-2xl sm:text-3xl leading-tight">
-              <span className="gold-text">{pct} winners</span> since we rebuilt the algo.
+              <span className="gold-text">{pct} winners</span>{" "}
+              {RECORD_FLIPPED ? "in the 2027 record." : "since we rebuilt the algo."}
             </p>
             <p className="text-sm text-muted mt-1 max-w-xl">
-              Every graded pick since the Oct 16 recalibration — {w} wins, {l} losses,
-              no cherry-picking. The sticker stays up only while the run stays golden.
+              {RECORD_FLIPPED
+                ? `Every graded pick of the 2027 record — ${w} wins, ${l} losses, no cherry-picking. The sticker stays up only while the run stays golden.`
+                : `Every graded pick since the Oct 16 recalibration — ${w} wins, ${l} losses, no cherry-picking. The sticker stays up only while the run stays golden.`}
             </p>
           </div>
         </div>

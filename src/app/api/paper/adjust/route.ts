@@ -40,6 +40,10 @@ export async function POST(req: Request) {
   // reset): drop every bet dated before `dropBefore` and recompute the
   // bankroll from the surviving ledger — PAPER_START + settled pnl − stakes
   // still reserved by open bets. Runs INSTEAD of a delta adjustment.
+  // WARNING (Jan 1, 2027 reset): do NOT use dropBefore for the 2027 flip.
+  // It DELETES the archived 2026 bets. The 2027 flip snapshots the final
+  // bankroll to moyline:paper:bankroll:2026-archive, resets the bankroll
+  // scalar to PAPER_START, and keeps every bet row (see reset runbook).
   const dropBefore = (body as { dropBefore?: unknown }).dropBefore;
   if (dropBefore !== undefined) {
     if (typeof dropBefore !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(dropBefore)) {
