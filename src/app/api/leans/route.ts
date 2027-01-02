@@ -39,7 +39,9 @@ function isValidEntry(e: unknown): e is LeansEntry {
     typeof x.game === "string" &&
     typeof x.play === "string" &&
     typeof x.price === "string" &&
-    (x.result === "Win" || x.result === "Loss" || x.result === "Push") &&
+    (x.result === "Win" || x.result === "Loss" || x.result === "Push" || x.result === "Pending") &&
+    (x.rank === undefined || (Number.isInteger(x.rank) && (x.rank as number) >= 1 && (x.rank as number) <= 10)) &&
+    (x.bestLean === undefined || typeof x.bestLean === "boolean") &&
     (x.final === undefined || typeof x.final === "string") &&
     (x.units === undefined ||
       (typeof x.units === "number" && Number.isFinite(x.units)))

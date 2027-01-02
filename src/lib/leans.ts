@@ -17,7 +17,10 @@ export interface LeansEntry {
   game: string;
   play: string;
   price: string; // e.g. "+140 (DraftKings)" or "-110 (FanDuel)"
-  result: "Win" | "Loss" | "Push";
+  result: "Win" | "Loss" | "Push" | "Pending";
+  /** Rank within the day (1 = Best Lean / Play of the Day on empty-grid days). */
+  rank?: number;
+  bestLean?: boolean;
   final?: string;
   /** Grader-supplied units for this entry (flat 1u stake) when it has
    *  them. When present the tally uses it verbatim; otherwise units
@@ -63,7 +66,7 @@ export async function addLeansEntries(incoming: LeansEntry[]): Promise<number> {
     `${e.date}|${e.game.toLowerCase().trim()}|${e.play.toLowerCase().trim()}`;
   const map = new Map(existing.map((e) => [key(e), e]));
   for (const e of incoming) map.set(key(e), e);
-  const all = [...map.values()].sort((a, b) => (a.date < b.date ? -1 : 1));
+  const all = [...map.values()].sort((a, b) => a.date.localeCompare(b.date) || (a.rank ?? 99) - (b.rank ?? 99));
   await redis.set(LEDGER_KEY, JSON.stringify(all));
   return all.length;
 }
@@ -79,6 +82,7 @@ export interface LeansTally {
   wins: number;
   losses: number;
   pushes: number;
+  pending: number;
   units: number; // flat 1u: win pays odds/100, loss −1, push 0
 }
 
@@ -87,6 +91,7 @@ export interface LeansTally {
  *  the tally and the /track-record Leans Ledger rows (#106) so the
  *  rows a member sums always tie to the tally. */
 export function leansEntryUnits(e: LeansEntry): number {
+  if (e.result === "Pending") return 0;
   if (typeof e.units === "number" && Number.isFinite(e.units)) return e.units;
   const odds = leansOdds(e.price);
   if (e.result === "Win") {
@@ -100,18 +105,21 @@ export function leansTally(entries: LeansEntry[]): LeansTally {
   let wins = 0;
   let losses = 0;
   let pushes = 0;
+  let pending = 0;
   let units = 0;
   for (const e of entries) {
     if (e.result === "Win") wins++;
     else if (e.result === "Loss") losses++;
-    else pushes++;
+    else if (e.result === "Push") pushes++;
+    else pending++;
     units += leansEntryUnits(e);
   }
   return {
-    played: entries.length,
+    played: wins + losses + pushes,
     wins,
     losses,
     pushes,
+    pending,
     units: Math.round(units * 100) / 100,
   };
 }

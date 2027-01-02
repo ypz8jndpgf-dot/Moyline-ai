@@ -563,9 +563,10 @@ export default async function PicksPage({
   const leansRecord = leansTally(
     leansEntries.filter((e) => e.date >= RECORD_START)
   );
-  // Yesterday's Leans (ledger order = ranked order; [0] was the Best
-  // Lean / Play of the Day on empty-grid days) for the Yesterday strip
-  // fallback below.
+  // Yesterday's Leans for the strip fallback. The Play of the Day is
+  // the flagged rank-1/Best Lean entry — never merely the first settled
+  // row (a postponed Best Lean stays Pending while later leans settle).
+  // Legacy unflagged days fall back to [0] only when fully settled.
   const yesterdayET = (() => {
     const todayET = new Date().toLocaleDateString("en-CA", {
       timeZone: "America/New_York",
@@ -576,6 +577,11 @@ export default async function PicksPage({
   })();
   const yesterdayLeans = leansEntries.filter((e) => e.date === yesterdayET);
   const yesterdayLeansTally = leansTally(yesterdayLeans);
+  const yesterdayPlayOfDay =
+    yesterdayLeans.find((e) => e.bestLean || e.rank === 1) ??
+    (yesterdayLeans.length > 0 && yesterdayLeansTally.pending === 0
+      ? yesterdayLeans[0]
+      : null);
 
   const editionSlots = feed?.editions || (feed?.slot ? [feed.slot] : []);
   const editions = editionSlots.map((s) => SLOT_LABEL[s] || s).join(" · ");
@@ -939,16 +945,22 @@ export default async function PicksPage({
       ) : yesterdayLeans.length > 0 ? (
         <p className="text-sm mb-3">
           <span className="text-muted">Yesterday: no grid play ·</span>{" "}
-          <span className="font-bold">
-            ⭐ Play of the Day (Best Lean): {yesterdayLeans[0].play}{" "}
-            {yesterdayLeans[0].price} — {yesterdayLeans[0].result}
-          </span>{" "}
+          {yesterdayPlayOfDay && (
+            <span className="font-bold">
+              ⭐ Play of the Day (Best Lean): {yesterdayPlayOfDay.play}{" "}
+              {yesterdayPlayOfDay.price} — {yesterdayPlayOfDay.result}
+            </span>
+          )}{" "}
           <span className="text-muted">
             · Leans {yesterdayLeansTally.wins}-{yesterdayLeansTally.losses}
             {yesterdayLeansTally.pushes > 0
               ? `-${yesterdayLeansTally.pushes}`
               : ""}{" "}
-            · {formatUnits(yesterdayLeansTally.units)} · lean-tier, off the
+            · {formatUnits(yesterdayLeansTally.units)}
+            {yesterdayLeansTally.pending > 0
+              ? ` · ${yesterdayLeansTally.pending} pending`
+              : ""}{" "}
+            · lean-tier, off the
             main record
           </span>{" "}
           <Link href="/track-record#leans" className="underline hover:text-gold">
